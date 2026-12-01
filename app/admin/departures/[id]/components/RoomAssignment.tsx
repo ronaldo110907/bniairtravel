@@ -24,7 +24,7 @@ export default function RoomAssignment({ departureId, reservationId }: Props) {
   const [roomMembers, setRoomMembers] = useState<any[]>([]);
   const [editRoomId, setEditRoomId] = useState<string | null>(null);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
-  const [isAssignmentCollapsed, setIsAssignmentCollapsed] = useState(false);
+  const [isAssignmentCollapsed, setIsAssignmentCollapsed] = useState(!reservationId);
   const [selectedPersonIds, setSelectedPersonIds] = useState<string[]>([]);
 
   const [people, setPeople] = useState<any[]>([]);
@@ -412,7 +412,7 @@ export default function RoomAssignment({ departureId, reservationId }: Props) {
   if (loading) return <p className="p-6 text-center">객실과 예약자 명단을 확인 중입니다…</p>;
   if (loadError) return <div className="p-6 text-center"><p className="text-red-600">객실배정 정보를 불러오지 못했습니다.</p><button type="button" onClick={() => void reload()} className="mt-3 rounded border px-3 py-2">다시 시도</button></div>;
 
-  if (isAssignmentCollapsed && assignmentComplete) {
+  if (isAssignmentCollapsed && (!reservationId || assignmentComplete)) {
     return (
       <div className="rounded-xl border bg-white p-4">
         <div className="flex items-center justify-between">
@@ -420,10 +420,11 @@ export default function RoomAssignment({ departureId, reservationId }: Props) {
 
           <button
             type="button"
+            aria-expanded={false}
             onClick={() => setIsAssignmentCollapsed(false)}
             className="rounded-lg bg-green-600 px-4 py-2 text-sm font-bold text-white hover:bg-green-700"
           >
-            ✅ 객실 배정완료 · {assignedCount}명
+            {assignmentComplete ? `✅ 객실 배정완료 · ${assignedCount}명` : `배정 ${assignedCount} / ${people.length}명`} · 펼치기
           </button>
         </div>
       </div>
@@ -436,13 +437,14 @@ export default function RoomAssignment({ departureId, reservationId }: Props) {
         <h2 className="text-lg font-bold">🛏 객실 배정</h2>
 
         <div className="flex items-center gap-2">
-          {assignmentComplete && (
+          {(!reservationId || assignmentComplete) && (
             <button
               type="button"
+              aria-expanded={true}
               onClick={() => setIsAssignmentCollapsed(true)}
               className="rounded-lg bg-green-600 px-3 py-2 text-sm font-semibold text-white hover:bg-green-700"
             >
-              ✅ 배정완료 · 접기
+              {assignmentComplete ? "✅ 배정완료 · 접기" : "접기"}
             </button>
           )}
 
