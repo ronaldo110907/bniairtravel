@@ -10,7 +10,7 @@ const normalized = (s = "") => s.replace(/[\s:：/·ㆍ()\[\]■□▶]/g, "").t
 const append = (a: string, b: string) => a && b ? `${a}\n${b}` : a || b;
 const clean = (s = "") => s.trim() === "-" ? "" : s.trim();
 const headerNames: Record<string, keyof ContentForm> = {
-  상품: "productName", 상품명: "productName", 여행상품명: "productName", 여행기간: "travelPeriod", 기간: "travelPeriod",
+  상품: "productName", 상품명: "productName", 여행상품명: "productName", 여행기간: "travelPeriod", 적용기간: "travelPeriod", 기간: "travelPeriod",
   포함: "includes", 포함사항: "includes", 포함내역: "includes", 포함내역사항: "includes", 포함내역및사항: "includes",
   불포함: "excludes", 불포함사항: "excludes", 불포함내역: "excludes", 비고: "remarks", 참고사항: "remarks", 안내사항: "remarks",
   쇼핑: "shopping", 옵션: "options", 선택관광: "options",
@@ -61,18 +61,23 @@ export function parseEstimateHwpxSections(sections: string[]) {
   }
   function metadata(row: string[]) {
     let matched = false;
+    const labelOf = (cell = "") => {
+      const inline = /^([^:：\n]{1,25})\s*[:：]\s*([\s\S]*)$/.exec(cell.trim());
+      return { key: normalized(inline?.[1] ?? cell), value: inline?.[2] };
+    };
+    const isHotelOrFlight = (key: string) => /^(항공|항공편|항공스케줄|항공일정|호텔명|예정호텔|이용호텔)$/.test(key);
     row.forEach((cell, i) => {
-      const key = normalized(cell);
+      const { key, value: inlineValue } = labelOf(cell);
       const field = headerNames[key];
       if (field) {
         // Paired headers (포함사항 | 불포함사항) are handled by the table reader.
         const values = row.slice(i + 1);
-        const end = values.findIndex(v => !!headerNames[normalized(v)]);
-        const value = (end < 0 ? values : values.slice(0, end)).filter(Boolean).join("\n");
+        const end = values.findIndex(v => !!headerNames[labelOf(v).key] || isHotelOrFlight(labelOf(v).key));
+        const value = inlineValue ?? (end < 0 ? values : values.slice(0, end)).filter(Boolean).join("\n");
         if (value) addForm(field, value);
         activeSection = field; matched = true;
-      } else if (/^(항공|항공편|항공스케줄|항공일정|예정호텔|이용호텔)$/.test(key)) {
-        const value = row.slice(i + 1).find(Boolean);
+      } else if (isHotelOrFlight(key)) {
+        const value = inlineValue ?? row.slice(i + 1).find(Boolean);
         if (value) addForm("remarks", `${cell}\n${value}`);
         matched = true; activeSection = undefined;
       }
@@ -92,7 +97,7 @@ export function parseEstimateHwpxSections(sections: string[]) {
       const row = rows[r];
       const names = row.map(normalized);
       const index = (pattern: RegExp) => names.findIndex(v => pattern.test(v));
-      const schedule = index(/^(상세|여행|여행상세)?일정(표|호텔)?$/);
+      const schedule = index(/^(상세|세부|여행|여행상세)?일정(표|호텔)?$/);
       if (schedule >= 0 && names.some(v => /^(일자|일차|날짜|일수|day|day\d+지역)$/.test(v))) {
         foundSchedule = true; activeSection = undefined;
         layout = { day: index(/^(일자|일차|날짜|일수|day)$/), meals: index(/^(식사|식사내역)$/), columns: {
@@ -112,7 +117,13 @@ export function parseEstimateHwpxSections(sections: string[]) {
         metadata(row); continue;
       }
       // Footer conditions and hotel rows can follow the schedule in the same table.
-      if (headerNames[normalized(row[0])]) { layout = undefined; metadata(row); continue; }
+      const first = row.find(Boolean) || "";
+      const footerLabel = first.split(/[:：]/, 1)[0];
+      if (headerNames[normalized(footerLabel)]) { layout = undefined; metadata(row); continue; }
+      if (/^상기\s*일정/.test(first.trim())) {
+        addForm("remarks", row.filter(Boolean).join("\n"));
+        layout = undefined; activeSection = undefined; continue;
+      }
       if (/^(hotel|호텔|숙박)$/.test(normalized(row.find(Boolean) || ""))) {
         if (current) current.hotel = append(current.hotel, row.filter(Boolean).slice(1).join("\n"));
         continue;
@@ -120,12 +131,14 @@ export function parseEstimateHwpxSections(sections: string[]) {
       const marker = layout.day >= 0 ? clean(row[layout.day]) : "";
       if (marker) {
         const number = dayNumber(marker);
-        if (number) startDay(Number(number));
-        else if (/^(?:\d{4}[-./년]\s*)?\d{1,2}[-./월]\s*\d{1,2}/.test(marker)) {
-          if (lastDate !== marker) startDay(days.length + 1);
-          lastDate = marker;
+        const date = /^(?:[월화수목금토일](?:요일)?\s*)?((?:\d{4}[-./년]\s*)?\d{1,2}[-./월]\s*\d{1,2})(?:일)?(?:\s*\(?[월화수목금토일](?:요일)?\)?)?$/.exec(marker);
+        if (date) {
+          const dateKey = date[1].replace(/\s/g, "");
+          if (lastDate !== dateKey) startDay(days.length + 1);
+          lastDate = dateKey;
           if (current && !current.schedule) current.schedule = marker;
-        } else { unsupportedRows++; current = undefined; continue; }
+        } else if (number) startDay(Number(number));
+        else { unsupportedRows++; current = undefined; continue; }
       }
       if (!current) { if (row.some(Boolean)) unsupportedRows++; continue; }
       for (const [field, col] of Object.entries(layout.columns) as [DayField, number][]) {

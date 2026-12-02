@@ -74,6 +74,19 @@ const server = http.createServer((req, res) => {
       const table = rows => p('').replace('<hp:t></hp:t>', '<hp:tbl>'+rows.map(row).join('')+'</hp:tbl>');
       const supplier = `<hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph">${table([['포함사항','불포함사항'],['✈ 항공 / 호텔','개인경비']])}${table([['일자','지역','교통편','시간','일정','조식','중식','석식','호텔'],['1일차','다낭','ZE777','09:00','🚌 공항 미팅','기내식','현지식','호텔식','A호텔'],['','호이안','','13:00','관광 계속','','','',''],['2일차','다낭','전용차량','전일','자유시간','호텔식','현지식','불포함','B호텔']])}</hs:sec>`;
       const supplierDraft=window.importer.parseEstimateHwpxSections([supplier]);
+      const varied = `<hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph">${table([
+        ['상품명','테스트 관광+골프','적용기간:2027년2월04일~2월08일'],
+        ['호텔명','테스트호텔(5성)'],
+        ['일자','지역','교통편','시간','세 부 일 정','식 사'],
+        ['목\n2/04','청주\n하문','ZE827','21:40\n23:55','✈ 도착\nA:관광\nB:골프','석:기내식'],
+        ['금\n2/05','하문','BUS','전일','원문 일정','조:호텔식\n중:현지식\n석:호텔식'],
+        ['상기 일정은 현지 사정에 따라 변경됩니다.'],
+        ['포함 사항:호텔\n전용차량 / 가이드'],
+        ['불포함사항:개인경비 / 클럽중식'],
+        ['호텔 금액:535$/인'],
+      ])}</hs:sec>`;
+      const v=window.importer.parseEstimateHwpxSections([varied]);
+      if(v.days.length!==2 || !v.days[0].schedule.includes('A:관광\nB:골프') || v.days[0].dinner!=='기내식' || v.form.includes!=='호텔\n전용차량 / 가이드' || v.form.excludes!=='개인경비 / 클럽중식' || v.form.productName!=='테스트 관광+골프' || v.form.travelPeriod!=='2027년2월04일~2월08일' || !v.form.remarks.includes('테스트호텔')) throw Error('Supplier variation lost content');
       const missing=window.importer.parseEstimateHwpxSections([supplier.replace('✈ 항공 / 호텔','-').replace('개인경비','-')]);
       if ('includes' in missing.form || 'excludes' in missing.form) throw Error('Missing fields would overwrite existing input');
       if(supplierDraft.form.includes!=='✈ 항공 / 호텔'||supplierDraft.form.excludes!=='개인경비'||supplierDraft.days[0].transport!=='ZE777'||supplierDraft.days[0].schedule!=='🚌 공항 미팅\n관광 계속'||supplierDraft.days[1].hotel!=='B호텔') throw Error('Supplier table mismatch');
@@ -84,6 +97,31 @@ const server = http.createServer((req, res) => {
       return result;
     });
     fs.mkdirSync('coverage/estimate-hwpx', { recursive: true });
+    if (process.argv[2]) {
+      const bytes = Array.from(fs.readFileSync(process.argv[2]));
+      const real = await page.evaluate(async bytes => {
+        const blob = new File([new Uint8Array(bytes)], 'supplier.hwpx');
+        const draft = await window.importer.importEstimateHwpx(blob);
+        const zip = await window.JSZip.loadAsync(blob);
+        const doc = new DOMParser().parseFromString(await zip.file('Contents/section0.xml').async('string'),'application/xml');
+        const rows = [...doc.getElementsByTagNameNS('*','tr')];
+        const text = cell => [...cell.getElementsByTagNameNS('*','p')].map(p=>[...p.getElementsByTagNameNS('*','t')].map(t=>t.textContent).join('')).join('\n').trim();
+        const cells = row => Object.fromEntries([...row.children].filter(c=>c.localName==='tc').map(c=>[c.getElementsByTagNameNS('*','cellAddr')[0].getAttribute('colAddr'),text(c)]));
+        const originalDays=rows.map(cells).filter(r=>/^[월화수목금토일]\s*2\/0[4-8]$/.test((r[0]||'').trim()));
+        if(draft.days.length!==5 || originalDays.length!==5) throw Error('Actual supplier day count mismatch');
+        originalDays.forEach((r,i)=>{
+          for(const [col,field] of [[1,'region'],[3,'transport'],[4,'time']]) if(draft.days[i][field]!==r[col]) throw Error(`Actual supplier ${field} mismatch ${i}`);
+          if(!draft.days[i].schedule.endsWith(r[5])) throw Error(`Actual supplier schedule lost text ${i}`);
+        });
+        const all=rows.map(cells);
+        for(const [prefix,field] of [['포함 사항:','includes'],['불포함사항:','excludes']]) {
+          const original=all.find(r=>(r[0]||'').startsWith(prefix))[0].slice(prefix.length).trim();
+          if(draft.form[field]!==original) throw Error(`Actual supplier ${field} mismatch`);
+        }
+        return {days:draft.days.length, warnings:draft.warnings, meals:draft.days.map(d=>[d.breakfast,d.lunch,d.dinner]), hotelPreserved: draft.form.remarks.includes('호텔')};
+      },bytes);
+      console.log('PASS actual supplier original schedule, flights, includes/excludes', JSON.stringify(real));
+    }
     for (const f of fixtures) {
       assert.equal(f.errors, 0); assert.equal(f.pics, 1);
       for (const t of f.tables) { assert.equal(t.declared, t.actual); assert.equal(t.inline, '0'); assert.equal(t.split, 'CELL'); }
