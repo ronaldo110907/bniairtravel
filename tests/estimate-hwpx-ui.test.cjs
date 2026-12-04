@@ -78,6 +78,26 @@ const server = http.createServer((req,res)=>{
       assert.equal(await page.getByRole('button',{name:'한글 다운로드',exact:true}).count(),2);
       assert.equal(await page.getByRole('button',{name:'🖨️ 인쇄 / PDF 테스트',exact:true}).count(),1);
     }
+    // Both 2027 courses must be selectable and export the public itinerary.
+    await page.goto(`http://127.0.0.1:${server.address().port}`);
+    await page.getByRole('button',{name:/등록 상품 불러오기/}).click();
+    await page.locator('select').filter({has:page.locator('option[value="장가계 2027"]')}).selectOption('장가계 2027');
+    for (const stay of ['3박4일','4박5일']) {
+      await page.locator('select').filter({has:page.locator('option[value="3박4일"]')}).selectOption(stay);
+      await page.getByRole('button',{name:/선택 상품 불러오기/}).click();
+      assert.equal(await page.getByPlaceholder('예: [노팁/노옵션/품격] 연길/백두산 5일').inputValue(),`청주출발 장가계 2027 ${stay}`);
+      const download = page.waitForEvent('download');
+      await page.getByRole('button',{name:'한글 다운로드',exact:true}).click();
+      const file = await download;
+      const zip = await JSZip.loadAsync(fs.readFileSync(await file.path()));
+      const text = await zip.file('Preview/PrvText.txt').async('string');
+      for (const expected of ['장가계 2027', 'ZE751', '11:00', 'ZE752', '14:30', stay === '3박4일' ? 'DAY 4' : 'DAY 5']) assert.ok(text.includes(expected),expected);
+    }
+    // Restore the free-form draft used by the failure/PDF checks below.
+    await page.getByRole('button',{name:/자유 견적 작성/}).click();
+    await page.getByPlaceholder('예: [노팁/노옵션/품격] 연길/백두산 5일').fill('자유 견적 작성 & 수정 견적');
+    await page.getByPlaceholder('항공 별도인 경우 비워두세요').fill('888000');
+    await page.getByPlaceholder('거래처명 검색 또는 직접 입력').fill('유지할 수신처');
     await page.route('**/templates/invoice-master.hwpx',route=>route.fulfill({status:500,body:''}));
     await page.getByRole('button',{name:'한글 다운로드',exact:true}).last().click();
     await page.waitForFunction(()=>![...document.querySelectorAll('button')].some(b=>b.textContent.includes('한글 파일 생성 중')));

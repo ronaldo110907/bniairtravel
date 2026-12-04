@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run test:estimate-products",
     "build": "next build",
+    "test:estimate-products": "node tests/estimate-products.test.cjs",
     "start": "next start",
     "lint": "eslint",
     "test:confirmation": "node tests/confirmation.test.cjs",

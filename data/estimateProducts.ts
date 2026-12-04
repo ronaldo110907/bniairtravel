@@ -3,6 +3,8 @@ import type { ItineraryItem } from "@/data/xiamen";
 import {
   itineraryValue3N5D,
   itineraryPremium3N5D,
+  itineraryValue4N6D,
+  itineraryPremium4N6D,
   itineraryGuanzhishan4N6D,
   itineraryWuyishan4N6D,
   itineraryGolf3N5D,
@@ -11,6 +13,10 @@ import {
   excludesValue3,
   includesPremium3,
   excludesPremium3,
+  includesValue4,
+  excludesValue4,
+  includesPremium4,
+  excludesPremium4,
   includesGuanzhishan4,
   excludesGuanzhishan4,
   includesWuyishan4,
@@ -28,6 +34,14 @@ import {
   excludes as zhangjiajieExcludes,
   shopping as zhangjiajieShopping,
 } from "@/data/zhangjiajie";
+
+import {
+  itinerary3N4D as zhangjiajie2027_3N4D,
+  itinerary4N5D as zhangjiajie2027_4N5D,
+  includes as zhangjiajie2027Includes,
+  excludes as zhangjiajie2027Excludes,
+  shopping as zhangjiajie2027Shopping,
+} from "@/data/zhangjiajie-2027";
 
 import {
   itinerary3N4D as baekdu3N4D,
@@ -193,6 +207,34 @@ export const estimateProducts: EstimateProductPreset[] = [
     days: itineraryToDays("xiamen-premium-3n5d", itineraryPremium3N5D),
   },
 
+  {
+    id: "xiamen-value-4n6d",
+    region: "하문",
+    stay: "4박6일",
+    type: "실속",
+    productName: "하문 실속 4박6일",
+    travelPeriod: "4박6일",
+    includes: listToText(includesValue4),
+    excludes: listToText(excludesValue4),
+    shopping: xiamenTourShopping,
+    options: "선택관광 별도",
+    remarks: xiamenRemarks,
+    days: itineraryToDays("xiamen-value-4n6d", itineraryValue4N6D),
+  },
+  {
+    id: "xiamen-premium-4n6d",
+    region: "하문",
+    stay: "4박6일",
+    type: "품격",
+    productName: "하문 품격 4박6일",
+    travelPeriod: "4박6일",
+    includes: listToText(includesPremium4),
+    excludes: listToText(excludesPremium4),
+    shopping: "노쇼핑",
+    options: "노옵션",
+    remarks: xiamenRemarks,
+    days: itineraryToDays("xiamen-premium-4n6d", itineraryPremium4N6D),
+  },
   // ======================================================
   // 하문 - 고품격 관지산 4박6일
   // ======================================================
@@ -283,6 +325,32 @@ export const estimateProducts: EstimateProductPreset[] = [
     remarks: xiamenRemarks,
 
     days: itineraryToDays("xiamen-golf-4n6d", itineraryGolf4N6D),
+  },
+  {
+    id: "zhangjiajie-2027-3n4d",
+    region: "장가계 2027",
+    stay: "3박4일",
+    productName: "청주출발 장가계 2027 3박4일",
+    travelPeriod: "3박4일",
+    includes: listToText(zhangjiajie2027Includes),
+    excludes: listToText(zhangjiajie2027Excludes),
+    shopping: shoppingToText(zhangjiajie2027Shopping),
+    options: "",
+    remarks: "",
+    days: itineraryToDays("zhangjiajie-2027-3n4d", zhangjiajie2027_3N4D),
+  },
+  {
+    id: "zhangjiajie-2027-4n5d",
+    region: "장가계 2027",
+    stay: "4박5일",
+    productName: "청주출발 장가계 2027 4박5일",
+    travelPeriod: "4박5일",
+    includes: listToText(zhangjiajie2027Includes),
+    excludes: listToText(zhangjiajie2027Excludes),
+    shopping: shoppingToText(zhangjiajie2027Shopping),
+    options: "",
+    remarks: "",
+    days: itineraryToDays("zhangjiajie-2027-4n5d", zhangjiajie2027_4N5D),
   },
   {
     id: "zhangjiajie-3n4d",

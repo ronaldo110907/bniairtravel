@@ -11,7 +11,7 @@ const compiled = ts.transpileModule(fs.readFileSync('lib/estimateHwpx.ts', 'utf8
 const compile = file => ts.transpileModule(fs.readFileSync(file, 'utf8'), {
   compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
 }).outputText;
-const bundle = `const border={exports:{}};new Function('module','exports',${JSON.stringify(compile('lib/hwpxPageBorder.ts'))})(border,border.exports);const module={exports:{}};new Function('require','module','exports',${JSON.stringify(compiled)})(id=>id==='jszip'?window.JSZip:border.exports,module,module.exports);window.estimate=module.exports;const importer={exports:{}};new Function('require','module','exports',${JSON.stringify(compile('lib/importEstimateHwpx.ts'))})(()=>window.JSZip,importer,importer.exports);window.importer=importer.exports;`;
+const bundle = `const cleaner={exports:{}};new Function('module','exports',${JSON.stringify(compile('lib/estimateText.ts'))})(cleaner,cleaner.exports);const border={exports:{}};new Function('module','exports',${JSON.stringify(compile('lib/hwpxPageBorder.ts'))})(border,border.exports);const module={exports:{}};new Function('require','module','exports',${JSON.stringify(compiled)})(id=>id==='jszip'?window.JSZip:id==='./estimateText'?cleaner.exports:border.exports,module,module.exports);window.estimate=module.exports;const importer={exports:{}};new Function('require','module','exports',${JSON.stringify(compile('lib/importEstimateHwpx.ts'))})(id=>id==='jszip'?window.JSZip:cleaner.exports,importer,importer.exports);window.importer=importer.exports;`;
 const server = http.createServer((req, res) => {
   if (req.url === '/generator.js') { res.setHeader('Content-Type', 'application/javascript'); res.end(bundle); }
   else if (req.url === '/jszip.js') { res.setHeader('Content-Type', 'application/javascript'); res.end(fs.readFileSync(require.resolve('jszip/dist/jszip.min.js'))); }
@@ -30,6 +30,24 @@ const server = http.createServer((req, res) => {
         includes: '✈ 왕복항공료\n호텔 / 식사 / 가이드', excludes: '개인경비 & <선택관광>', shopping: '쇼핑 2회', options: '선택관광 없음', remarks: '원문을 그대로 보존합니다.\n두 번째 줄',
         combinedPrice: '1299000', combinedCurrency: 'KRW', airfare: '500000', airfareCurrency: 'KRW', landCost: '400', landCurrency: 'USD' };
       const d = { region: '청주\n하문', transport: '이스타항공 ZE123\n전용차량', time: '09:00\n13:00', schedule: '✈ 청주공항 출발\n현지 도착 후 가이드 미팅\n▶ 관광 후 호텔 투숙', breakfast: '불포함', lunch: '기내식', dinner: '현지식', hotel: '테스트호텔 ★★★★ 또는 동급' };
+      // Regression: pasted spreadsheet rows had 14 invisible trailing tabs each.
+      const cleanSchedule = Array.from({ length: 38 }, (_, i) => `트레킹 ${i + 1} 🚌 A\tB`).join('\n');
+      const pastedSchedule = cleanSchedule.split('\n').map(line => line + '\t'.repeat(14)).join('\r\n');
+      const pasted = { form: { ...f, includes: f.includes + '\t'.repeat(14) }, priceMode: 'combined', days: [{ ...d, schedule: pastedSchedule }] };
+      const snapshot = JSON.stringify(pasted);
+      const repaired = await window.estimate.generateEstimateHwpx(pasted);
+      const baseline = await window.estimate.generateEstimateHwpx({ ...pasted, form: f, days: [{ ...d, schedule: cleanSchedule }] });
+      const repairedZip = await window.JSZip.loadAsync(repaired), baselineZip = await window.JSZip.loadAsync(baseline);
+      for (const file of ['Contents/section0.xml', 'Contents/header.xml', 'Preview/PrvText.txt']) {
+        if (await repairedZip.file(file).async('string') !== await baselineZip.file(file).async('string')) throw Error(`Pasted trailing tabs changed layout/content: ${file}`);
+      }
+      if (JSON.stringify(pasted) !== snapshot) throw Error('Export mutated the editing draft');
+      const oldXml = (await baselineZip.file('Contents/section0.xml').async('string')).replaceAll('</hp:t>', '\t'.repeat(14) + '</hp:t>');
+      const oldDraft = window.importer.parseEstimateHwpxSections([oldXml]);
+      const cleanDraft = window.importer.parseEstimateHwpxSections([await baselineZip.file('Contents/section0.xml').async('string')]);
+      if (JSON.stringify(oldDraft) !== JSON.stringify(cleanDraft)) throw Error('Legacy pasted-tab import changed content');
+      const spacing = '  앞\t중간  \t \r\n\t\t\r끝\t';
+      if (window.estimate.estimateTextChunks(spacing).join('') !== '  앞\t중간   \n\n끝') throw Error('Spaces, internal tabs or blank lines changed');
       const result = [];
       for (const [name, priceMode, days] of [['combined', 'combined', [d, d, d]], ['split', 'split', [d]], ['compact-five-days', 'combined', Array.from({ length: 5 }, () => ({ ...d, schedule: ['호텔 조식 후 출발', '전용차량으로 이동', '오전 주요 관광지 방문', '현지식으로 중식', '오후 관광 및 자유시간', '석식 후 호텔 투숙'].join('\n') }))], ['long', 'combined', Array.from({ length: 8 }, (_, i) => ({ ...d, schedule: `DAY-${i + 1}-START\n` + '긴 일정 원문 보존 🚌 '.repeat(100) + `\nDAY-${i + 1}-END` }))]]) {
         const data = { form: f, priceMode, days };

@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { cleanEstimateTrailingTabs } from "./estimateText";
 import type { ImportedEstimateDay, ImportedEstimateForm } from "./importEstimatePdf";
 
 const fields = ["productName", "travelPeriod", "includes", "excludes", "shopping", "options", "remarks"] as const;
@@ -27,7 +28,7 @@ function contentText(node: Node): string {
   return Array.from(node.childNodes).map(contentText).join("");
 }
 function paragraphText(p: Element) {
-  return Array.from(p.getElementsByTagNameNS("*", "t")).map(contentText).join("");
+  return cleanEstimateTrailingTabs(Array.from(p.getElementsByTagNameNS("*", "t")).map(contentText).join(""));
 }
 function rowsOf(table: Element): string[][] {
   return Array.from(table.children).filter(e => e.localName === "tr").map(tr => {

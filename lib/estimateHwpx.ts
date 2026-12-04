@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { cleanEstimateTrailingTabs } from "./estimateText";
 import { applyBluePageBorder } from "./hwpxPageBorder";
 
 export type EstimateDocument = {
@@ -50,7 +51,7 @@ export function estimatePriceRows(data: EstimateDocument): string[][] {
 export function estimateTextChunks(value: string, limit = 1000): string[] {
   const result: string[] = [];
   let chunk = "", count = 0, lines = 1;
-  for (const c of Array.from(value.replace(/\r\n?/g, "\n"))) {
+  for (const c of Array.from(cleanEstimateTrailingTabs(value).replace(/\r\n?/g, "\n"))) {
     chunk += c; count++;
     if (c === "\n") lines++;
     if (count >= limit || lines >= 18) {
@@ -109,6 +110,11 @@ export function estimateFilename(data: EstimateDocument) {
 }
 
 export async function generateEstimateHwpx(data: EstimateDocument, template?: ArrayBuffer): Promise<Blob> {
+  // Normalize complete fields before chunking so a meaningful interior tab at
+  // a chunk boundary is not mistaken for a pasted end-of-line tab.
+  const cleanFields = <T extends Record<string, string>>(fields: T): T =>
+    Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, cleanEstimateTrailingTabs(value)])) as T;
+  data = { ...data, form: cleanFields(data.form), days: data.days.map(cleanFields) };
   if (!template) {
     const response = await fetch("/templates/invoice-master.hwpx");
     if (!response.ok) throw new Error("견적서 한글 양식을 불러오지 못했습니다.");
