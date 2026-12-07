@@ -7,6 +7,25 @@ new Function('exports', ts.transpileModule(fs.readFileSync('lib/reservationTotal
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText)(exportsForTest);
 const { summarizeReservations } = exportsForTest;
+const { summarizeDateSeats } = exportsForTest;
+test('date seats share capacity across courses, include hidden bookings and preserve overbooking', () => {
+  const departures = [
+    {id:'tour',product_id:'xiamen',title:'샤먼',departure_date:'2027-01-17',course:'4박6일',seat:28},
+    {id:'golf',product_id:'xiamen',title:'샤먼',departure_date:'2027-01-17',course:'4박6일',seat:28},
+    {id:'settle',product_id:'xiamen',title:'샤먼',departure_date:'2027-01-17',course:'정산용',seat:0},
+  ];
+  const rows = [
+    {departure_id:'tour',filter_product:'샤먼',departure_date:'2027-01-17',seat_usage:'pool',people_count:25},
+    {departure_id:'golf',filter_product:'샤먼',departure_date:'2027-01-17',seat_usage:'pool',people_count:4},
+    {departure_id:'settle',filter_product:'샤먼',departure_date:'2027-01-17',seat_usage:'separate',people_count:2},
+    {departure_id:'golf',status:'취소',people_count:7},
+  ];
+  assert.deepEqual(summarizeDateSeats([rows[0]],rows,departures),{capacity:28,booked:29,remaining:-1});
+  assert.equal(summarizeDateSeats(rows,rows,[...departures.slice(0,1),{...departures[1],seat:30}]).capacity,null);
+  const other={id:'z',product_id:'zhang',title:'장가계',departure_date:'2027-01-17',course:'3박4일',seat:20};
+  const more=[...rows,{departure_id:'z',filter_product:'장가계',departure_date:'2027-01-17',seat_usage:'pool',people_count:3}];
+  assert.deepEqual(summarizeDateSeats(more,more,[...departures,other]),{capacity:48,booked:32,remaining:16});
+});
 test('pool totals include guides, hold, past and today but exclude cancelled bookings', () => {
   const rows = [
     { seat_usage: 'pool', status: '확정', people_count: 2, reservation_people: [{id:'1'},{id:'2'},{id:'guide'}], departure_date: '2026-12-03' },
