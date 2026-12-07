@@ -33,8 +33,8 @@ test('old and new layouts preserve seat totals; guides occupy seats and cancella
    const p=build(departures,r,s);assert.equal(p.seatUsage.threeNight,29);assert.equal(value(p,6,2)[0],28);
    assert.equal(value(p,8,2)[0],'=IF(C7="","",C7-C8)');
  }
- assert.equal(value(build(departures,r,revised),7,2)[0],'=C10+C12');
- assert.equal(value(build(departures,r,revised),19,2)[0],'=C22+C24+C26');
+ assert.equal(value(build(departures,r,revised),7,2)[0],'=SUM(C10,C12)');
+ assert.equal(value(build(departures,r,revised),19,2)[0],'=SUM(C22,C24,C26)');
 });
 test('prices are mapped by variant/date, handle special rates, null and zero, and are not summed',()=>{
  const s=migrate(fixture()).preview;const d=structuredClone(departures);d[0].price=1549000;d[1].price=0;d[2].price=null;
@@ -47,13 +47,35 @@ test('reordered date columns still match the right price and people',()=>{
  const d=structuredClone(departures);d[0].price=111;d[2].price=222;
  const p=build(d,[res(d[0].id,7)],s);assert.deepEqual(value(p,10,2).slice(0,2),[222,111]);assert.deepEqual(value(p,9,2).slice(0,2),[0,7]);
 });
-test('partial price rows, shifted date headers, missing or duplicate departure abort before writes',()=>{
+test('partial price rows, shifted headers and duplicate departures abort; deleted variants clear safely',()=>{
  const s=fixture();s.data[0].rowData[10].values[1]=str('↳ 1인 상품가');assert.throws(()=>build(departures,[],s));
  const bad=fixture();bad.data[0].rowData[3].values[2]=str('2028-01-01');assert.throws(()=>build(departures,[],bad),/출발일/);
- assert.throws(()=>build(departures.slice(1),[],fixture()),/출발일/);
+ assert.equal(value(build(departures.slice(1),[],fixture()),9,2)[0],'');
  assert.throws(()=>build([...departures,departures[0]],[],fixture()),/중복/);
  const seats=structuredClone(departures);seats[0].seat=29;assert.throws(()=>build(seats,[],fixture()),/보유좌석/);
 });
+
+test('deleted date removes only its block cells; repeat sync and restoration are safe',()=>{
+ const sheet=migrate(fixture()).preview;
+ const d=departures.filter(d=>d.departure_date!=='2027-03-25');
+ const plan=build(d,[],sheet);
+ const deletion=plan.requests.find(r=>r.deleteRange).deleteRange;
+ assert.deepEqual(deletion,{range:{sheetId:0,startRowIndex:3,endRowIndex:13,startColumnIndex:18,endColumnIndex:19},shiftDimension:'COLUMNS'});
+ assert.equal(value(plan,3,2).length,16);
+ const apply=(target,p)=>{for(const req of p.requests){
+   const del=req.deleteRange;if(del)for(let r=del.range.startRowIndex;r<del.range.endRowIndex;r++)target.data[0].rowData[r].values.splice(del.range.startColumnIndex,1);
+   const u=req.updateCells;if(!u)continue;u.rows[0].values.forEach((cell,i)=>{target.data[0].rowData[u.range.startRowIndex].values[u.range.startColumnIndex+i]=cell;});
+ }};
+ apply(sheet,plan);
+ const repeat=build(d,[],sheet); assert.equal(repeat.requests.filter(r=>r.deleteRange||r.insertRange).length,0);
+ const restored=build(departures,[],sheet); assert.equal(value(restored,3,2).at(-1),'=DATE(2027,3,25)');
+ assert.equal(restored.requests.filter(r=>r.insertRange).length,1);
+ assert.equal(value(restored,6,2).at(-1),28);
+ assert.throws(()=>build([],[],sheet),/데이터/);
+ const middle=build(departures.filter(d=>d.departure_date!=='2026-12-10'),[],migrate(fixture()).preview);
+ assert.equal(value(middle,3,2)[1],'=DATE(2026,12,17)');
+});
+
 test('migration is idempotent, inserts five rows, preserves column widths and source',()=>{
  const s=fixture(),before=JSON.stringify(s),p=migrate(s);
  assert.equal(JSON.stringify(s),before);assert.equal(p.requests.filter(r=>r.insertDimension).length,5);assert.equal(migrate(p.preview).requests.length,0);
@@ -68,5 +90,5 @@ test('zero sheetId omitted by Google is deduplicated, unrelated conditions stay 
 });
 test('legacy seats remain counted without treating product prices as occupancy',()=>{
  const d=[...departures,{id:'legacy',departure_date:'2026-12-03',variant:'하문실속',seat:28,price:999000}];
- const p=build(d,[res('legacy',3)],migrate(fixture()).preview);assert.equal(p.seatUsage.threeNight,3);assert.equal(value(p,7,2)[0],'=C10+C12+3');
+ const p=build(d,[res('legacy',3)],migrate(fixture()).preview);assert.equal(p.seatUsage.threeNight,3);assert.equal(value(p,7,2)[0],'=SUM(C10,C12)+3');
 });

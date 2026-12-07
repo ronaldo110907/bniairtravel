@@ -46,14 +46,16 @@ export function resolveXiamenLayout(sheet: sheets_v4.Schema$Sheet) {
       if (matches.length !== 1) throw new Error(`${block.course} ${label} 행을 확인해 주세요.`);
       return matches[0];
     };
-    const dates = block.dates.map((_, i) => dateValue(rows[header].values?.[i + 2]));
-    if (new Set(dates).size !== block.dates.length || block.dates.some(d => !dates.includes(d))) throw new Error(`${block.course} 시트 출발일이 등록 일정과 다릅니다.`);
-    if (text(rows[header].values?.[block.dates.length + 2]) !== "합계") throw new Error(`${block.course} 합계 열을 확인해 주세요.`);
+    const totalColumn = rows[header].values?.findIndex((cell, i) => i >= 2 && text(cell) === "합계") ?? -1;
+    if (totalColumn < 2) throw new Error(`${block.course} 합계 열을 확인해 주세요.`);
+    const dates = Array.from({length: totalColumn - 2}, (_, i) => dateValue(rows[header].values?.[i + 2]));
+    const populated = dates.filter(Boolean);
+    if (new Set(populated).size !== populated.length || populated.some(d => !(block.dates as readonly string[]).includes(d))) throw new Error(`${block.course} 시트 출발일이 등록 일정과 다릅니다.`);
     const variants = block.variants.map(v => {
       const row = find(v.label);
       return { ...v, row, priceRow: text(rows[row + 1]?.values?.[1]) === PRICE_LABEL ? row + 1 : null };
     });
-    return { ...block, header, dates, variants, seatRow: find("보유좌석"), bookedRow: find("통합 모객석"), remainingRow: find("통합 잔여석"), totalColumn: dates.length + 2 };
+    return { ...block, header, dates, variants, seatRow: find("보유좌석"), bookedRow: find("통합 모객석"), remainingRow: find("통합 잔여석"), totalColumn };
   });
   const priceCount = blocks.flatMap(b => b.variants).filter(v => v.priceRow !== null).length;
   const allPriceLabels = rows.filter(r => text(r.values?.[1]) === PRICE_LABEL).length;
@@ -66,6 +68,7 @@ export function buildXiamenSyncRequests(departures: Departure[], reservations: R
   const sheetId = sheet.properties?.sheetId;
   if (sheetId === undefined || sheetId === null) throw new Error("좌석현황 탭을 찾을 수 없습니다.");
   const blocks = resolveXiamenLayout(sheet);
+  if (!departures.length) throw new Error("하문 출발일 데이터가 없습니다.");
   const byKey = new Map<string, Departure>();
   for (const d of departures) {
     const key = `${d.departure_date}|${d.variant}`;
@@ -79,15 +82,44 @@ export function buildXiamenSyncRequests(departures: Departure[], reservations: R
     counts.set(r.departure_id, (counts.get(r.departure_id) ?? 0) + count);
   }
   const requests: sheets_v4.Schema$Request[] = [];
-  const write = (row: number, col: number, values: (string | number)[]) => requests.push({ updateCells: {
+  const write = (row: number, col: number, values: (string | number)[]) => values.length && requests.push({ updateCells: {
     range: { sheetId, startRowIndex: row, endRowIndex: row + 1, startColumnIndex: col, endColumnIndex: col + values.length },
     rows: [{ values: values.map(value => ({ userEnteredValue: typeof value === "number" ? { numberValue: value } : value.startsWith("=") ? { formulaValue: value } : { stringValue: value } })) }], fields: "userEnteredValue",
   } });
   const totals: number[] = [];
   const warnings: string[] = [];
+  const periodRow = sheet.data?.[0]?.rowData?.[1];
+  if (text(periodRow?.values?.[0]) === "운항기간") {
+    const period = text(periodRow?.values?.[2]);
+    const dates = [...new Set(departures.map(d => d.departure_date))].sort();
+    const display = (date: string) => date.replace(/(\d{4})-(\d{2})-(\d{2})/, "$1년 $2월 $3일");
+    if (/^\d{4}년.*?~.*?일\s*\//.test(period)) write(1, 2, [period.replace(/^.*?\//, `${display(dates[0])} ~ ${display(dates.at(-1)!)} /`)]);
+  }
   for (const b of blocks) {
+    const active = new Set(departures.filter(d => b.variants.some(v => v.name === d.variant) || (b.course === "3박5일" && d.variant === "하문실속")).map(d => d.departure_date));
+    if ([...active].some(date => !(XIAMEN_BLOCKS.find(block => block.course === b.course)!.dates as readonly string[]).includes(date))) throw new Error(`${b.course} 지원 범위 밖의 출발일입니다.`);
+    const endRowIndex = Math.max(...b.variants.map(v => v.priceRow ?? v.row)) + 1;
+    const removed = b.dates.flatMap((date, index) => active.has(date) ? [] : [index + 2]).reverse();
+    for (const col of removed) requests.push({ deleteRange: { range: { sheetId, startRowIndex: b.header, endRowIndex, startColumnIndex: col, endColumnIndex: col + 1 }, shiftDimension: "COLUMNS" } });
+    const kept = b.dates.filter(date => active.has(date));
+    const added = [...active].filter(date => !b.dates.includes(date)).sort();
+    if (added.length) {
+      const col = kept.length + 2;
+      requests.push({ insertRange: { range: {sheetId, startRowIndex: b.header, endRowIndex, startColumnIndex: col, endColumnIndex: col + added.length}, shiftDimension: "COLUMNS" } });
+      if (kept.length) requests.push({ copyPaste: { source: { sheetId, startRowIndex: b.header, endRowIndex, startColumnIndex: col - 1, endColumnIndex: col }, destination: { sheetId, startRowIndex: b.header, endRowIndex, startColumnIndex: col, endColumnIndex: col + added.length }, pasteType: "PASTE_FORMAT" } });
+    }
+    const dates = [...kept, ...added];
+    b.dates = dates;
+    b.totalColumn = dates.length + 2;
+    const totalFormula = (row: number) => dates.length ? `=SUM(C${row + 1}:${column(b.totalColumn - 1)}${row + 1})` : "=0";
+    if (dates.length) {
+    write(b.header, 2, dates.map(date => date ? `=DATE(${date.split("-").map(Number).join(",")})` : ""));
+    write(b.header + 1, 2, dates.map(date => date ? (b.course === "3박5일" ? "3N5D" : "4N6D") : ""));
+    write(b.header + 2, 2, dates.map(date => date ? `${"일월화수목금토"[new Date(date + "T00:00:00Z").getUTCDay()]}요일` : ""));
+    }
     let booked = 0;
     const seats = b.dates.map(date => {
+      if (!date) return "";
       const values = [...new Set(departures.filter(d => d.departure_date === date && d.seat !== null && Number.isFinite(Number(d.seat))).map(d => Number(d.seat)))];
       if (values.length !== 1) throw new Error(`${date} 상품별 보유좌석이 없거나 서로 다릅니다.`);
       return values[0];
@@ -96,15 +128,15 @@ export function buildXiamenSyncRequests(departures: Departure[], reservations: R
     for (const v of b.variants) {
       const source = b.dates.map(date => {
         const d = byKey.get(`${date}|${v.name}`);
-        if (!d) throw new Error(`${date} ${v.name} 출발일이 없습니다.`);
         return d;
       });
-      const people = source.map(d => counts.get(d.id) ?? 0);
-      booked += people.reduce((sum, n) => sum + n, 0);
+      const people = source.map(d => d ? counts.get(d.id) ?? 0 : "");
+      booked += people.reduce<number>((sum, n) => sum + Number(n), 0);
       write(v.row, 2, people);
-      write(v.row, b.totalColumn, [`=SUM(C${v.row + 1}:${column(b.totalColumn - 1)}${v.row + 1})`]);
+      write(v.row, b.totalColumn, [totalFormula(v.row)]);
       if (v.priceRow !== null) {
         write(v.priceRow, 2, source.map(d => {
+          if (!d) return "";
           if (d.price === null || d.price === undefined) { warnings.push(`${d.departure_date} ${v.name} 상품가 미등록`); return "미등록"; }
           if (!Number.isFinite(Number(d.price)) || Number(d.price) < 0) throw new Error(`${d.departure_date} ${v.name} 상품가를 확인해 주세요.`);
           return Number(d.price);
@@ -115,19 +147,20 @@ export function buildXiamenSyncRequests(departures: Departure[], reservations: R
     const legacy = b.dates.map(date => b.course === "3박5일" ? counts.get(byKey.get(`${date}|하문실속`)?.id ?? "") ?? 0 : 0);
     booked += legacy.reduce((sum, n) => sum + n, 0);
     // Explicit references avoid summing newly inserted price rows. Legacy seat usage stays included.
-    write(b.bookedRow, 2, b.dates.map((_, i) => `=${b.variants.map(v => `${column(i + 2)}${v.row + 1}`).join("+")}${legacy[i] ? `+${legacy[i]}` : ""}`));
-    write(b.remainingRow, 2, b.dates.map((_, i) => `=IF(${column(i + 2)}${b.seatRow + 1}="","",${column(i + 2)}${b.seatRow + 1}-${column(i + 2)}${b.bookedRow + 1})`));
-    for (const row of [b.seatRow, b.bookedRow, b.remainingRow]) write(row, b.totalColumn, [`=SUM(C${row + 1}:${column(b.totalColumn - 1)}${row + 1})`]);
+    write(b.bookedRow, 2, b.dates.map((date, i) => date ? `=SUM(${b.variants.map(v => `${column(i + 2)}${v.row + 1}`).join(",")})${legacy[i] ? `+${legacy[i]}` : ""}` : ""));
+    write(b.remainingRow, 2, b.dates.map((date, i) => date ? `=IF(${column(i + 2)}${b.seatRow + 1}="","",${column(i + 2)}${b.seatRow + 1}-${column(i + 2)}${b.bookedRow + 1})` : ""));
+    for (const row of [b.seatRow, b.bookedRow, b.remainingRow]) write(row, b.totalColumn, [totalFormula(row)]);
     totals.push(booked);
   }
   // Google omits zero sheetId in responses. Normalise it so rules do not accumulate on every sync.
   const soldOutRule = (rule: sheets_v4.Schema$ConditionalFormatRule) => blocks.some(b => {
     const cell = `C${b.remainingRow + 1}`;
     const formula = rule.booleanRule?.condition?.values?.[0]?.userEnteredValue?.replace(/\s/g, "").toUpperCase();
-    return formula === `=AND(ISNUMBER(${cell}),${cell}=0)` && rule.ranges?.length === 1 && rule.ranges.every(r => (r.sheetId ?? sheetId) === sheetId && r.startRowIndex === b.remainingRow && r.endRowIndex === b.remainingRow + 1 && r.startColumnIndex === 2 && r.endColumnIndex === b.totalColumn);
+    return formula === `=AND(ISNUMBER(${cell}),${cell}=0)` && rule.ranges?.length === 1 && rule.ranges.every(r => (r.sheetId ?? sheetId) === sheetId && r.startRowIndex === b.remainingRow && r.endRowIndex === b.remainingRow + 1 && r.startColumnIndex === 2);
   });
-  (sheet.conditionalFormats ?? []).map((rule, index) => ({ rule, index })).filter(x => soldOutRule(x.rule)).reverse().forEach(({ index }) => requests.push({ deleteConditionalFormatRule: { sheetId, index } }));
+  requests.unshift(...(sheet.conditionalFormats ?? []).map((rule, index) => ({ rule, index })).filter(x => soldOutRule(x.rule)).reverse().map(({ index }) => ({ deleteConditionalFormatRule: { sheetId, index } })));
   for (const b of blocks) {
+    if (!b.dates.length) continue;
     const range = { sheetId, startRowIndex: b.remainingRow, endRowIndex: b.remainingRow + 1, startColumnIndex: 2, endColumnIndex: b.totalColumn };
     requests.push({ repeatCell: { range, cell: { userEnteredFormat: { numberFormat: { type: "NUMBER", pattern: '0;-0;"마감"' }, backgroundColor: { red: .85, green: .91, blue: .98 }, textFormat: { foregroundColor: { red: 0, green: .2, blue: .7 } } } }, fields: "userEnteredFormat.numberFormat,userEnteredFormat.backgroundColor,userEnteredFormat.textFormat.foregroundColor" } });
     const cell = `C${b.remainingRow + 1}`;
@@ -174,5 +207,5 @@ export async function syncXiamenSeats(supabase: SupabaseClient) {
   } catch {
     throw new Error(`거래처용은 동기화 완료됐지만 하문 관리자용 동기화에 실패했습니다. ${adminFailure}`);
   }
-  return { success: true, syncedAt: new Date().toISOString(), departureCount: 33, reservationCount: reservations.length, seatUsage: plan.seatUsage, priceRowCount: plan.priceRowCount, warnings: plan.warnings, adminSynced: true };
+  return { success: true, syncedAt: new Date().toISOString(), departureCount: new Set(departures.map(d => d.departure_date)).size, reservationCount: reservations.length, seatUsage: plan.seatUsage, priceRowCount: plan.priceRowCount, warnings: plan.warnings, adminSynced: true };
 }
