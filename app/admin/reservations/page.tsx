@@ -3109,7 +3109,7 @@ function resetFilters() {
                           </div>
 
                           <div className="text-center text-sm font-semibold text-blue-700">
-                            예약 {group.count}건 · 총좌석 {group.seats.capacity === null ? "확인 필요" : `${group.seats.capacity}석`} · 모객 {group.seats.booked}명 · 잔여 {group.seats.remaining === null ? "확인 필요" : `${group.seats.remaining}석`} · 별도 {group.totals.separate}명
+                            예약 {group.count}건 · 총좌석 {group.seats.capacity === null ? "확인 필요" : `${group.seats.capacity}석`} · 모객 {group.seats.booked}명 · 잔여 {group.seats.remaining === null ? "확인 필요" : `${group.seats.remaining}석`}{group.totals.separate > 0 && ` · 별도 ${group.totals.separate}명`}
                             {group.totals.unknown > 0 && ` · 확인 필요 ${group.totals.unknown}명`}
                             {(search.trim() || createdFrom || createdTo) && <span className="block text-xs font-normal">좌석·모객·잔여는 표시된 상품의 해당 출발일 전체 기준</span>}
                           </div>
@@ -3302,12 +3302,12 @@ function resetFilters() {
           <div className="space-y-3 border-t border-gray-100 px-5 py-4 text-sm">
             <div>
               <p className="font-semibold">현재 조회 · 예약 {currentTotals.bookings}건 · 전체 {currentTotals.total}명</p>
-              <p className="mt-1">모객 {currentTotals.pool}명 · 별도 항공·좌석 미사용 {currentTotals.separate}명{currentTotals.unknown > 0 && ` · 좌석 구분 확인 필요 ${currentTotals.unknown}명`}</p>
+              <p className="mt-1">모객 {currentTotals.pool}명{currentTotals.separate > 0 && ` · 별도 항공·좌석 미사용 ${currentTotals.separate}명`}{currentTotals.unknown > 0 && ` · 좌석 구분 확인 필요 ${currentTotals.unknown}명`}</p>
               <p className="mt-1 text-xs text-gray-500">현재 날짜·검색 조건 기준 · 인원 합계는 취소 제외, 인솔자 포함</p>
             </div>
             <div className="rounded-lg bg-blue-50 p-3 text-blue-900">
               <p className="font-semibold">{productFilter === "전체" ? "전체 상품" : productFilter} 누적 · 지난 출발 포함 · 모객 {cumulativeTotals.pool}명</p>
-              <p className="mt-1">출발 완료 {cumulativeTotals.departed}명 + 출발 예정·당일 {cumulativeTotals.upcoming}명{cumulativeTotals.undated > 0 && ` · 날짜 미지정 ${cumulativeTotals.undated}명`} · 별도 {cumulativeTotals.separate}명{cumulativeTotals.unknown > 0 && ` · 확인 필요 ${cumulativeTotals.unknown}명`}</p>
+              <p className="mt-1">출발 완료 {cumulativeTotals.departed}명 + 출발 예정·당일 {cumulativeTotals.upcoming}명{cumulativeTotals.undated > 0 && ` · 날짜 미지정 ${cumulativeTotals.undated}명`}{cumulativeTotals.separate > 0 && ` · 별도 ${cumulativeTotals.separate}명`}{cumulativeTotals.unknown > 0 && ` · 확인 필요 ${cumulativeTotals.unknown}명`}</p>
               <p className="mt-1 text-xs">{cumulativeTotals.from ? `${cumulativeTotals.from} ~ ${cumulativeTotals.to}` : "집계할 출발일 없음"} · 상품 선택만 적용 · 취소 제외</p>
               <p className="mt-1 text-xs">시트와 비교할 때는 상품과 집계 기간이 같은지 확인해주세요.</p>
             </div>
