@@ -13,6 +13,7 @@ import ReservationRoomAssignment from "@/components/admin/ReservationRoomAssignm
 import ReservationConfirmationDownload from "@/components/admin/ReservationConfirmationDownload";
 import { useDispatchRequestStatus } from "@/lib/useDispatchRequestStatus";
 import TravelContractModal from "@/components/contract/TravelContractModal";
+import { summarizeReservations } from "@/lib/reservationTotals";
 
 type ReservationPeople = {
   id: string;
@@ -61,6 +62,9 @@ type Partner = {
 };
 
 type Reservation = {
+  people_count?: number | null;
+  filter_product?: string;
+  seat_usage?: "pool" | "separate" | "unknown";
   id: string;
   name: string;
   phone: string;
@@ -1920,15 +1924,21 @@ for (let from = 0; ; from += 1000) {
       let peopleData: any[] = [];
 
       if (reservationIds.length > 0) {
-        const { data, error: peopleError } = await supabase
-          .from("reservation_people")
-          .select("id, reservation_id, name, sort_order, is_guide")
-          .in("reservation_id", reservationIds);
+        for (let offset = 0; ; offset += 1000) {
+          const { data, error: peopleError } = await supabase
+            .from("reservation_people")
+            .select("id, reservation_id, name, sort_order, is_guide")
+            .in("reservation_id", reservationIds)
+            .order("id")
+            .range(offset, offset + 999);
 
-        if (peopleError) {
-          console.error("RESERVATION PEOPLE ERROR", peopleError);
-        } else {
-          peopleData = data ?? [];
+          if (peopleError) {
+            console.error("RESERVATION PEOPLE ERROR", peopleError);
+            throw peopleError;
+          } else {
+            peopleData.push(...(data ?? []));
+          }
+          if (!data || data.length < 1000) break;
         }
       }
 
@@ -1940,38 +1950,47 @@ for (let from = 0; ; from += 1000) {
       );
 
       const departureProductMap = new Map<string, string>();
+      const departureUsageMap = new Map<string, "pool" | "separate">();
 
       // 3. 연결된 출발일이 있으면 원상품 조회
       if (departureIds.length > 0) {
-        const { data: departureData, error: departureError } = await supabase
-          .from("departures")
-          .select(
-            `
-          id,
-          products (
-            title
-          )
-        `,
-          )
-          .in("id", departureIds);
+        for (let offset = 0; ; offset += 1000) {
+          const { data: departureData, error: departureError } = await supabase
+            .from("departures")
+            .select(
+              `
+            id,
+            course,
+            products (
+              title
+            )
+          `,
+            )
+            .in("id", departureIds)
+            .order("id")
+            .range(offset, offset + 999);
 
-        if (departureError) {
-          console.error("DEPARTURES ERROR", departureError);
-        } else {
-          (departureData ?? []).forEach((departure: any) => {
-            if (departure.products?.title) {
-              departureProductMap.set(
-                String(departure.id),
-                departure.products.title,
-              );
-            }
-          });
+          if (departureError) {
+            console.error("DEPARTURES ERROR", departureError);
+          } else {
+            (departureData ?? []).forEach((departure: any) => {
+              departureUsageMap.set(String(departure.id), departure.course?.trim() === "정산용" ? "separate" : "pool");
+              if (departure.products?.title) {
+                departureProductMap.set(
+                  String(departure.id),
+                  departure.products.title,
+                );
+              }
+            });
+          }
+          if (departureError || !departureData || departureData.length < 1000) break;
         }
       }
 
       // 4. 좌석 연결 상품을 필터 기준으로 사용
       const mappedData = reservations.map((item: any) => ({
         ...item,
+        seat_usage: item.departure_id ? departureUsageMap.get(String(item.departure_id)) ?? "unknown" : "separate",
 
         reservation_people: (peopleData ?? []).filter(
           (person: any) => String(person.reservation_id) === String(item.id),
@@ -1984,6 +2003,7 @@ for (let from = 0; ; from += 1000) {
       setList(mappedData as Reservation[]);
     } catch (error) {
       console.error("LOAD RESERVATIONS CATCH", error);
+      setList([]);
       alert("예약 목록을 불러오지 못했습니다.");
     } finally {
       setLoading(false);
@@ -2697,16 +2717,16 @@ function resetFilters() {
             reservations.map((reservation) => reservation.product || "기타"),
           ),
         ),
-        peopleCount: reservations.reduce((sum, reservation) => {
-          const progress = getRosterProgress(reservation);
-          return sum + progress.expectedCount;
-        }, 0),
+        totals: summarizeReservations(reservations, toDateInputValue(new Date().toISOString())),
       }));
   }, [filtered]);
   // 현재 필터에 해당하는 전체 출발일의 예약 인원 합계
-  const totalPeopleCount = useMemo(() => {
-    return departureGroups.reduce((sum, group) => sum + group.peopleCount, 0);
-  }, [departureGroups]);
+  const todayKorea = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+  const currentTotals = summarizeReservations(filtered, todayKorea);
+  // 누적은 상품만 적용합니다. 검색어·접수일·출발일 필터 및 페이지와 독립적입니다.
+  const cumulativeTotals = summarizeReservations(list.filter(item =>
+    productFilter === "전체" || (item.filter_product || item.product) === productFilter
+  ), todayKorea);
   // 페이지당 출발일 20개 표시
   const totalPages = Math.max(1, Math.ceil(departureGroups.length / PAGE_SIZE));
 
@@ -3080,7 +3100,8 @@ function resetFilters() {
                           </div>
 
                           <div className="text-center text-sm font-semibold text-blue-700">
-                            예약 {group.count}건 · 총 {group.peopleCount}명
+                            예약 {group.count}건 · 전체 {group.totals.total}명 · 보유좌석 {group.totals.pool}명 · 별도 {group.totals.separate}명
+                            {group.totals.unknown > 0 && ` · 확인 필요 ${group.totals.unknown}명`}
                           </div>
 
                           <div className="flex flex-wrap justify-end gap-1.5">
@@ -3268,9 +3289,22 @@ function resetFilters() {
             </table>
           </div>
 
+          <div className="space-y-3 border-t border-gray-100 px-5 py-4 text-sm">
+            <div>
+              <p className="font-semibold">현재 조회 · 예약 {currentTotals.bookings}건 · 전체 {currentTotals.total}명</p>
+              <p className="mt-1">보유좌석 {currentTotals.pool}명 · 별도 항공·좌석 미사용 {currentTotals.separate}명{currentTotals.unknown > 0 && ` · 좌석 구분 확인 필요 ${currentTotals.unknown}명`}</p>
+              <p className="mt-1 text-xs text-gray-500">현재 날짜·검색 조건 기준 · 인원 합계는 취소 제외, 인솔자 포함</p>
+            </div>
+            <div className="rounded-lg bg-blue-50 p-3 text-blue-900">
+              <p className="font-semibold">{productFilter === "전체" ? "전체 상품" : productFilter} 누적 · 지난 출발 포함 · 보유좌석 {cumulativeTotals.pool}명</p>
+              <p className="mt-1">출발 완료 {cumulativeTotals.departed}명 + 출발 예정·당일 {cumulativeTotals.upcoming}명{cumulativeTotals.undated > 0 && ` · 날짜 미지정 ${cumulativeTotals.undated}명`} · 별도 {cumulativeTotals.separate}명{cumulativeTotals.unknown > 0 && ` · 확인 필요 ${cumulativeTotals.unknown}명`}</p>
+              <p className="mt-1 text-xs">{cumulativeTotals.from ? `${cumulativeTotals.from} ~ ${cumulativeTotals.to}` : "집계할 출발일 없음"} · 상품 선택만 적용 · 취소 제외</p>
+              <p className="mt-1 text-xs">시트와 비교할 때는 상품과 집계 기간이 같은지 확인해주세요.</p>
+            </div>
+          </div>
           <div className="flex flex-col gap-3 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-gray-500">
-              총 {filtered.length}건 · 총 {totalPeopleCount}명 · {safePage}/
+              조회 {filtered.length}건 (취소 포함) · {safePage}/
               {totalPages} 페이지
             </p>
 
