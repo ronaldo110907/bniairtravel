@@ -100,7 +100,7 @@ export const flightInfo = {
     from: "샤먼",
     to: "청주",
     departure: "00:55",
-    arrival: "06:00",
+    arrival: "05:00",
   },
 };
 
@@ -505,7 +505,7 @@ export const itineraryValue3N5D: ItineraryItem[] = attachXiamenImages([
     transport: `ZE828`,
 
     time: `00:55
-06:00`,
+05:00`,
 
     schedule: `하문 국제공항 출발 - 이스타항공 탑승
 청주 국제공항 도착 후 해산
@@ -670,7 +670,7 @@ export const itineraryPremium3N5D: ItineraryItem[] = attachXiamenImages([
     transport: `ZE828`,
 
     time: `00:55
-06:00`,
+05:00`,
 
     schedule: `하문 국제공항 출발 - 이스타항공 탑승
 청주 국제공항 도착 후 해산
@@ -878,7 +878,7 @@ export const itineraryValue4N6D: ItineraryItem[] = attachXiamenImages([
     transport: `ZE828`,
 
     time: `00:55
-06:00`,
+05:00`,
 
     schedule: `하문 국제공항 출발 - 이스타항공 탑승
 청주 국제공항 도착 후 해산
@@ -1080,7 +1080,7 @@ export const itineraryPremium4N6D: ItineraryItem[] = attachXiamenImages([
     transport: `ZE828`,
 
     time: `00:55
-06:00`,
+05:00`,
 
     schedule: `하문 국제공항 출발 - 이스타항공 탑승
 청주 국제공항 도착 후 해산
@@ -1297,9 +1297,9 @@ export const itineraryGuanzhishan4N6D: ItineraryItem[] = attachXiamenImages([
       "샤먼 국제공항에서 귀국편에 탑승하여 청주 국제공항에 도착합니다.",
     region: "하문 · 청주",
     transport: "ZE828",
-    time: "00:55 / 06:00",
+    time: "00:55 / 05:00",
     schedule: `00:55 하문 국제공항 출발 (ZE828)
-06:00 청주 국제공항 도착 후 해산
+05:00 청주 국제공항 도착 후 해산
 
 ♣ 즐거운 여행 되세요. 감사합니다. ♣`,
     places: ["샤먼 국제공항", "청주 국제공항"],
@@ -1510,7 +1510,7 @@ export const itineraryWuyishan4N6D: ItineraryItem[] = attachXiamenImages([
     transport: `ZE828`,
 
     time: `00:55
-06:00`,
+05:00`,
 
     schedule: `하문 국제공항 출발 - 이스타항공 탑승
 청주 국제공항 도착 후 해산
@@ -1655,7 +1655,7 @@ export const itineraryGolf3N5D: ItineraryItem[] = [
     transport: `ZE828`,
 
     time: `00:55
-06:00`,
+05:00`,
 
     schedule: `하문 국제공항 출발 - 이스타항공 탑승
 청주 국제공항 도착 후 해산
@@ -1835,7 +1835,7 @@ export const itineraryGolf4N6D: ItineraryItem[] = [
     transport: `ZE828`,
 
     time: `00:55
-06:00`,
+05:00`,
 
     schedule: `하문 국제공항 출발 - 이스타항공 탑승
 청주 국제공항 도착 후 해산

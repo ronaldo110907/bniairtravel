@@ -563,23 +563,46 @@ export default async function AdminPage() {
               ))}
             </div>
           </div>
-          <div className="self-center overflow-hidden rounded-xl bg-white shadow-sm">
-            <img
-              src="https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/banners/banner-cheer.png"
-              alt="오늘도 웃으며 시작하는 즐거운 하루!"
-              className="h-auto w-full object-contain"
-            />
+          <div className="flex h-full flex-col gap-4">
+  {/* 기존 응원 배너 */}
+  <div className="overflow-hidden rounded-xl bg-white shadow-sm">
+    <img
+      src="https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/banners/banner-cheer.png"
+      alt="오늘도 웃으며 시작하는 즐거운 하루!"
+      className="h-auto w-full object-contain"
+    />
 
-            <div className="px-6 py-4 text-center">
-              <div className="text-lg font-bold text-gray-800">
-                ✈️ 오늘도 좋은 여행을 만들어 갑니다.
-              </div>
+    <div className="px-6 py-4 text-center">
+      <div className="text-lg font-bold text-gray-800">
+        ✈️ 오늘도 좋은 여행을 만들어 갑니다.
+      </div>
 
-              <div className="mt-2 text-sm text-gray-500">
-                정확한 확인 · 빠른 대응 · 즐거운 여행
-              </div>
-            </div>
-          </div>
+      <div className="mt-2 text-sm text-gray-500">
+        정확한 확인 · 빠른 대응 · 즐거운 여행
+      </div>
+    </div>
+  </div>
+
+  {/* 영업지원 포스터 관리 */}
+  <Link
+    href="/admin/partner-posters"
+    className="flex min-h-[120px] flex-1 flex-col items-center justify-center rounded-xl bg-indigo-600 px-6 py-5 text-center text-white shadow-sm transition hover:bg-indigo-700 hover:shadow-md"
+  >
+    <div className="mb-2 text-3xl">🎨</div>
+
+    <div className="text-xl font-bold">
+      영업지원 포스터 관리
+    </div>
+
+    <div className="mt-2 text-sm text-white/80">
+      특가 포스터 등록 · 공개 설정 · 판매기간 관리
+    </div>
+
+    <div className="mt-3 text-xs font-semibold text-white/90">
+      관리 페이지 이동 →
+    </div>
+  </Link>
+</div>
         </div>
         <Link href="/admin/departures" className="hidden">
           <div className="rounded-xl bg-white p-6 shadow transition hover:bg-blue-50 cursor-pointer">
