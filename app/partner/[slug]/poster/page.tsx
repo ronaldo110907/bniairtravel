@@ -7,20 +7,26 @@ import { useParams, notFound } from "next/navigation";
 import {
   zhangjiajie2027Assets,
   xiamenAssets,
+  baekdu2027Assets,
 } from "@/data/partner-assets";
 import html2canvas from "html2canvas";
 
 export default function PartnerPosterPage() {
   const params = useParams<{ slug: string }>();
   const isXiamen = params.slug === "xiamen";
+const isBaekdu = params.slug === "baekdu-2027";
 
 const productTitle = isXiamen
   ? "하문"
-  : "장가계 2027";
+  : isBaekdu
+    ? "백두산 2027"
+    : "장가계 2027";
 
 const assets = isXiamen
   ? xiamenAssets
-  : zhangjiajie2027Assets;
+  : isBaekdu
+    ? baekdu2027Assets
+    : zhangjiajie2027Assets;
 
   const [agency, setAgency] = useState("");
   const [phone, setPhone] = useState("");
@@ -97,7 +103,7 @@ const [departureError, setDepartureError] = useState("");
       }
     }
 
-    if (!["zhangjiajie-2027", "xiamen"].includes(params.slug)) return;
+    if (!["zhangjiajie-2027", "xiamen", "baekdu-2027"].includes(params.slug)) return;
 
     loadPosters();
 
@@ -163,7 +169,7 @@ const [departureError, setDepartureError] = useState("");
     );
   }
 
-  if (!["zhangjiajie-2027", "xiamen"].includes(params.slug)) {
+  if (!["zhangjiajie-2027", "xiamen", "baekdu-2027"].includes(params.slug)) {
     notFound();
   }
 

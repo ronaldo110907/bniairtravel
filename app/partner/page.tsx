@@ -87,7 +87,7 @@ export default function PartnerPage() {
     📂 준비 중
   </button>
 )}
-                    {["zhangjiajie-2027", "xiamen"].includes(product.slug) ? (
+                    {["zhangjiajie-2027", "xiamen", "baekdu-2027"].includes(product.slug) ? (
   <Link
     href={`/partner/${product.slug}/poster`}
     className="rounded-xl bg-sky-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-sky-700"

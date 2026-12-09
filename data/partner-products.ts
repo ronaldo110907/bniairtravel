@@ -12,7 +12,7 @@ export const partnerProducts: PartnerProduct[] = [
     slug: "baekdu-2027",
     title: "백두산 2027",
     subtitle: "청주공항 출발 · 이스타항공 · 3가지 코스",
-    period: "2027.06 ~ 2027.10 출발 예정 · 상품가 미정",
+    period: "2027.06.01 ~ 2027.10.25",
     image: "/images/baekdu/cover.jpg",
     href: "/baekdu-2027",
   },

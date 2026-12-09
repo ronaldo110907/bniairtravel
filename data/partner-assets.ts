@@ -45,9 +45,15 @@ export type PartnerAsset = {
   previewHref?: string;
 };
 
-// Only currently available Baekdu assets. Do not substitute the old season's poster.
 export const baekdu2027Assets = {
+  slug: "baekdu-2027",
+
   documents: [
+    {
+      title: "홍보 포스터",
+      src: `${storageBaseUrl}/poster/baekdu2027.png`,
+      description: "PNG 원본 이미지",
+    },
     {
       title: "한글 일정표",
       src: "/files/baekdu-2027.hwpx",
