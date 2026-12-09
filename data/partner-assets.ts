@@ -42,6 +42,39 @@ export type PartnerAsset = {
   title: string;
   src: string;
   description?: string;
+  previewHref?: string;
+};
+
+// Only currently available Baekdu assets. Do not substitute the old season's poster.
+export const baekdu2027Assets = {
+  documents: [
+    {
+      title: "한글 일정표",
+      src: "/files/baekdu-2027.hwpx",
+      description: "3박4일 · 4박5일 기본 · 4박5일 남파 포함 / 거래처 편집용",
+      previewHref: "/baekdu-2027#travel-itinerary",
+    },
+    {
+      title: "백두산 관광지도",
+      src: `${storageBaseUrl}/gallery/destinations/baekdu/baekdumap.PNG`,
+      description: "PNG 원본 이미지",
+    },
+  ] satisfies PartnerAsset[],
+  hotels: [
+    { title: "금수학호텔", src: `${storageBaseUrl}/gallery/hotel/baekdu/jinshuha.JPG`, grade: "준5성", description: "이도백하 · 온천 이용 시 수영복 지참 / 또는 동급" },
+    { title: "연길 국제호텔", src: `${storageBaseUrl}/gallery/hotel/baekdu/guoji.jpg`, grade: "", description: "연길 · 일정표 기준 호텔 또는 동급" },
+  ],
+  hotelRooms: [
+    { title: "금수학호텔 객실", src: `${storageBaseUrl}/gallery/hotel/baekdu/jinshuharoom.JPG` },
+    { title: "연길 국제호텔 객실", src: `${storageBaseUrl}/gallery/hotel/baekdu/guojiroom.jpg` },
+  ],
+  meals: [
+    ["냉면+꿔바로우", "nangmeyon.png"],
+    ["소불고기전골", "beefjungol.png"],
+    ["삼겹살 무제한", "samgyeopsal.png"],
+    ["양꼬치 무제한", "yangggoqi.png"],
+    ["현지식", "local.png"],
+  ].map(([title, file]) => ({ title, src: `${storageBaseUrl}/gallery/meals/baekdu/${file}` })),
 };
 
 export const zhangjiajie2027Assets = {

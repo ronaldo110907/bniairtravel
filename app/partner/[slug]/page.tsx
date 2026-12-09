@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabase";
 import {
   zhangjiajie2027Assets,
   xiamenAssets,
+  baekdu2027Assets,
+  type PartnerAsset,
 } from "@/data/partner-assets";
 import PartnerZipDownload from "@/components/PartnerZipDownload";
 
@@ -17,11 +19,12 @@ export default async function PartnerProductPage({
 }) {
   const { slug } = await params;
 
-  if (!["zhangjiajie-2027", "xiamen"].includes(slug)) {
+  if (!["zhangjiajie-2027", "xiamen", "baekdu-2027"].includes(slug)) {
   notFound();
 }
 
 const isXiamen = slug === "xiamen";
+const isBaekdu = slug === "baekdu-2027";
 
   const { data: product } = await supabase
     .from("products")
@@ -34,7 +37,7 @@ const isXiamen = slug === "xiamen";
 
   const galleryPath = isXiamen
   ? "gallery/destinations/xiamen"
-  : "gallery/destinations/zhangjiajie";
+  : isBaekdu ? "gallery/destinations/baekdu" : "gallery/destinations/zhangjiajie";
 
 const { data: galleryFiles, error: galleryError } =
   await supabase.storage
@@ -51,7 +54,7 @@ const galleryImages = (galleryFiles ?? [])
   .filter(
     (file) =>
       /\.(jpg|jpeg|png|webp)$/i.test(file.name) &&
-      !/^(cover|hero|zhangjiajiemap)\./i.test(file.name)
+      !/^(cover|hero|zhangjiajiemap|baekdumap)\./i.test(file.name)
   )
   .map((file) => ({
     id: file.name,
@@ -71,7 +74,14 @@ const galleryImages = (galleryFiles ?? [])
 
   const assets = isXiamen
   ? xiamenAssets
-  : zhangjiajie2027Assets;
+  : isBaekdu ? baekdu2027Assets : zhangjiajie2027Assets;
+  const documents: PartnerAsset[] = assets.documents;
+  const extraCategories = isXiamen ? [
+    { title: "🛏️ 호텔 객실 사진", filename: "호텔객실사진", files: xiamenAssets.hotelRooms },
+    { title: "⛳ 골프장 자료", filename: "골프장자료", files: xiamenAssets.golfCourses },
+  ] : isBaekdu ? [
+    { title: "🛏️ 호텔 객실 사진", filename: "호텔객실사진", files: baekdu2027Assets.hotelRooms },
+  ] : [];
 
   return (
     <>
@@ -101,6 +111,12 @@ const galleryImages = (galleryFiles ?? [])
           </Link>
 
           {/* 기본 판매자료 */}
+          {isBaekdu && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
+              상품가·출발일은 확정 전입니다. 홍보 포스터·PDF 일정표와 남파 코스 란호텔 사진은 준비 후 제공됩니다.
+              {" "}<Link href="/baekdu-2027" className="font-semibold underline">세 가지 일정 및 출발일 보기 →</Link>
+            </p>
+          )}
           {assets.documents.length > 0 && (
           <section>
             <h2 className="mb-5 text-2xl font-bold text-slate-900">
@@ -108,7 +124,7 @@ const galleryImages = (galleryFiles ?? [])
             </h2>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {assets.documents.map((item) => (
+              {documents.map((item) => (
                 <div
                   key={item.src}
                   className="rounded-2xl border bg-white p-5 shadow-sm"
@@ -123,7 +139,7 @@ const galleryImages = (galleryFiles ?? [])
 
                   <div className="mt-5 grid grid-cols-2 gap-2">
   <a
-    href={item.src}
+    href={item.previewHref ?? item.src}
     target="_blank"
     rel="noopener noreferrer"
     className="rounded-xl border border-slate-200 py-3 text-center text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
@@ -199,20 +215,8 @@ const galleryImages = (galleryFiles ?? [])
           </section>
 
           {/* 관광지 사진 */}
-                    {/* 하문 전용 객실 및 골프장 자료 */}
-          {isXiamen &&
-            [
-              {
-                title: "🛏️ 호텔 객실 사진",
-                filename: "호텔객실사진",
-                files: xiamenAssets.hotelRooms,
-              },
-              {
-                title: "⛳ 골프장 자료",
-                filename: "골프장자료",
-                files: xiamenAssets.golfCourses,
-              },
-            ].map((category) => (
+          {/* 상품별 객실 및 골프장 자료 */}
+          {extraCategories.map((category) => (
               <section key={category.filename}>
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-2xl font-bold text-slate-900">

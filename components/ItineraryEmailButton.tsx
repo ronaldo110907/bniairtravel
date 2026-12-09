@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { baekdu2027Courses } from "@/data/baekdu-2027";
 
 type Course = "3박4일" | "4박5일";
 type PhuquocCourse = "premium" | "quality" | "value" | "golf";
@@ -34,6 +35,8 @@ export default function ItineraryEmailButton({ product }: Props) {
   const [phuquocCourse, setPhuquocCourse] = useState<PhuquocCourse>("premium");
   const [guilinCourse, setGuilinCourse] = useState<GuilinCourse>("guilin3N5D");
   const [xiamenCourse, setXiamenCourse] = useState<XiamenCourse>("premium3");
+
+  const [baekdu2027Course, setBaekdu2027Course] = useState("standard3");
 
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState("");
@@ -79,6 +82,7 @@ export default function ItineraryEmailButton({ product }: Props) {
           phuquocCourse,
           guilinCourse,
           xiamenCourse,
+          baekdu2027Course,
         }),
       });
       const openSharePanel = (mode: ShareMode) => {
@@ -96,7 +100,9 @@ export default function ItineraryEmailButton({ product }: Props) {
       const copyItineraryLink = async () => {
         let selectedCourse = "";
 
-        if (product === "phuquoc") {
+        if (product === "baekdu-2027") {
+          selectedCourse = baekdu2027Course;
+        } else if (product === "phuquoc") {
           selectedCourse = phuquocCourse;
         } else if (product === "guilin") {
           selectedCourse = guilinCourse;
@@ -148,7 +154,9 @@ export default function ItineraryEmailButton({ product }: Props) {
   const copyItineraryLink = async () => {
     let selectedCourse = "";
 
-    if (product === "phuquoc") {
+    if (product === "baekdu-2027") {
+          selectedCourse = baekdu2027Course;
+        } else if (product === "phuquoc") {
       selectedCourse = phuquocCourse;
     } else if (product === "guilin") {
       selectedCourse = guilinCourse;
@@ -265,7 +273,14 @@ export default function ItineraryEmailButton({ product }: Props) {
                 : "공유할 일정을 선택해주세요."}
             </div>
 
-            {product === "phuquoc" ? (
+            {product === "baekdu-2027" ? (
+              <div className="grid gap-3 md:grid-cols-3">
+                {baekdu2027Courses.map(item => <button key={item.key} type="button" onClick={() => setBaekdu2027Course(item.key)}
+                  className={`rounded-xl border px-4 py-3 font-bold ${baekdu2027Course === item.key ? "bg-[#b88a44] text-white" : "bg-[#faf8f4] text-[#5f4a2f]"}`}>
+                  {item.label}
+                </button>)}
+              </div>
+            ) : product === "phuquoc" ? (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {[
                   { key: "premium", label: "고품격" },

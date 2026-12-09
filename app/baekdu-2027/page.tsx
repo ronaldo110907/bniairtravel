@@ -1,39 +1,55 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Header from "@/components/layout/Header";
+import ProductHero from "@/components/ProductHero";
+import ItineraryEmailButton from "@/components/ItineraryEmailButton";
+import { notFound } from "next/navigation";
 import BaekduSeasonLinks from "@/components/BaekduSeasonLinks";
 import Baekdu2027Departures from "@/components/Baekdu2027Departures";
 import Timeline from "@/components/Timeline";
 import IncludedCard from "@/components/IncludedCard";
-import { baekdu2027Courses, baekdu2027Document, baekdu2027Notice, flightInfo, mealBaseUrl, mealImages, includes, excludes } from "@/data/baekdu-2027";
+import CancellationSection from "@/components/sections/CancellationSection";
+import ShoppingSection from "@/components/sections/ShoppingSection";
+import FAQSection from "@/components/sections/FAQSection";
+import PreparationSection from "@/components/sections/PreparationSection";
+import HotelCard from "@/components/HotelCard";
+import GallerySlider from "@/components/GallerySlider";
+import CTASection from "@/components/CTASection";
+import MobileBookingButton from "@/components/MobileBookingButton";
+import StickyBookingBar from "@/components/StickyBookingBar";
+import PriceCard from "@/components/PriceCard";
+import { faqs, hotels } from "@/data/baekdu";
+import { supabase } from "@/lib/supabase";
+import { baekdu2027Courses, baekdu2027Document, baekdu2027Notice, flightInfo, mealBaseUrl, mealImages, includes, excludes, shopping } from "@/data/baekdu-2027";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "2027 백두산 | BNI AIR TRAVEL", description: "청주 출발 이스타항공 · 백두산 3박4일, 4박5일 서파·북파 / 남파·서파·북파. 2027년 6~10월 출발 예정, 상품가 미정." };
 
-export default function Baekdu2027Page() {
+export default async function Baekdu2027Page() {
+  const { data: galleryProduct } = await supabase.from("products").select("id,title").eq("slug", "baekdu").single();
+  const { data: product } = await supabase.from("products").select("*").eq("slug", "baekdu-2027").eq("is_visible", true).single();
+  if (!product) notFound();
   return <>
-    <Header solid />
-    <main className="bg-[#f7f3ec] text-slate-900">
-      <section className="relative isolate overflow-hidden bg-slate-900 px-6 pb-20 pt-40 text-center text-white">
-        <img src="/images/baekdu/cover.jpg" alt="백두산 천지" className="absolute inset-0 -z-20 h-full w-full object-cover" />
-        <div className="absolute inset-0 -z-10 bg-slate-950/65" />
-        <p className="tracking-[0.2em] text-amber-200">청주공항 출발 · 이스타항공</p>
-        <h1 className="mt-5 text-4xl font-bold sm:text-6xl">2027 백두산</h1>
-        <p className="mt-5 text-lg">민족의 영산, 천지를 만나는 세 가지 여행</p>
-        <p className="mt-4">2027년 6~10월 · 화요일 4박5일 / 토요일 3박4일</p>
-        <p className="mt-6 text-2xl font-bold text-amber-200">상품가 미정 · 출발 예정</p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <a href="#departures" className="rounded-xl bg-white px-5 py-3 font-bold text-slate-900">출발일·좌석 보기</a>
-          <a href={baekdu2027Document} download className="rounded-xl border border-white/60 px-5 py-3 font-bold">한글 일정표 다운로드</a>
-        </div>
-      </section>
+    <main className="bg-[#f7f3ec] pb-24 text-slate-900 lg:pb-0">
       <BaekduSeasonLinks year={2027} />
+      <ProductHero product={product} />
+      <StickyBookingBar product="백두산 2027" departure="청주공항" price="출발일 확인" hwpFile={baekdu2027Document} />
+      <div className="mx-auto mt-10 max-w-6xl px-4"><ItineraryEmailButton product="baekdu-2027" /></div>
       <Baekdu2027Departures />
+      {Number(product.price_from) > 0 && <PriceCard product={product} />}
+      <img src="https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/baekdumap.PNG" alt="백두산 관광지도" className="mx-auto my-12 w-full max-w-6xl rounded-[36px] px-4" />
       <div className="mx-auto max-w-6xl px-4">
         <p className="rounded-xl bg-white p-5 text-sm leading-7">청주공항 미팅 08:50 · ZE831 청주 11:20 → 연길 12:45<br />ZE832 연길 13:45 → 청주 18:05 (현지시간 기준)</p>
         <Timeline customTabs={baekdu2027Courses} description="3박4일과 두 가지 4박5일 코스를 선택해 상세 일정을 확인하세요." mealBaseUrl={mealBaseUrl} mealImages={mealImages} flightInfo={flightInfo} />
       </div>
+      {galleryProduct && <GallerySlider product={galleryProduct} />}
+      <HotelCard title="백두산 예정 호텔" description="코스별 일정표에 기재된 호텔 또는 동급으로 진행됩니다. 남파 코스의 송강하 란호텔 사진은 준비 중입니다."
+        baseUrl="https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/hotel/baekdu/"
+        hotels={hotels.map(hotel => ({ ...hotel, grade: hotel.id === 1 ? "준5성" : hotel.grade }))} />
       <IncludedCard includes={includes} excludes={excludes} />
+      <CancellationSection />
+      <div className="px-4"><ShoppingSection shopping={shopping} noticeText="3박4일은 2곳+농산물, 4박5일은 3곳+농산물을 방문합니다. 위 쇼핑센터 중 일정에 따라 방문하며, 구매는 고객님의 자율적인 선택입니다." /></div>
+      <FAQSection faqs={faqs} />
+      <PreparationSection />
       <section className="mx-auto max-w-6xl px-6 pb-14 text-sm leading-8">
         <h2 className="mb-4 text-2xl font-bold">예약 전 확인사항</h2>
         <p>최소 출발 8명 · 연합 패키지 기준 · 단독행사 및 노쇼핑은 별도 문의</p>
@@ -43,6 +59,8 @@ export default function Baekdu2027Page() {
         <p>{baekdu2027Notice}</p>
         <Link href="/partner/baekdu-2027" className="mt-6 inline-block rounded-xl bg-slate-900 px-6 py-3 font-bold text-white">여행사 파트너 판매자료 보기 →</Link>
       </section>
+      <CTASection title={"2027 백두산,\n지금 문의해보세요."} description={"3박4일과 두 가지 4박5일 코스를 안내해드립니다.\n출발일·가격·잔여석은 달력에서 확인하세요."} buttonHref="/reservation?product=백두산%202027" />
+      <MobileBookingButton product="백두산 2027" />
     </main>
   </>;
 }

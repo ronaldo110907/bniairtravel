@@ -18,7 +18,7 @@ export const baekdu2027Dates = Object.entries(dates).flatMap(([course, months]) 
   }))),
 ).sort((a,b) => a.date.localeCompare(b.date));
 
-export const baekdu2027Notice = "상품가는 미정이며, 출발일·항공편·배정 좌석은 변경될 수 있습니다. 출발일별 배정은 30석 예정입니다.";
+export const baekdu2027Notice = "출발일·상품가·잔여석은 출발일 달력에서 확인해 주세요. 항공편과 세부 일정은 변경될 수 있습니다.";
 export const baekdu2027Document = "/files/baekdu-2027.hwpx";
 export const includes = [
   "왕복항공료(TAX·유류할증료 포함), 호텔 2인 1실, 전 일정 식사 및 관광지 입장료",
@@ -27,3 +27,12 @@ export const includes = [
   "4박5일 서파·북파 코스: 백두산 5D 체험 포함",
 ].map((text, index) => ({ id: index + 1, text }));
 export const excludes = ["개인경비 및 매너팁", "독실 사용료: 별도 문의"].map((text, index) => ({ id: index + 1, text }));
+
+export const shopping = [
+  { id: 1, title: "라텍스", image: "/images/shopping/latex.jpg", desc: "라텍스 침구 및 생활용품을 둘러보는 매장입니다." },
+  { id: 2, title: "콜라겐", desc: "콜라겐 관련 제품을 소개하는 매장입니다." },
+  { id: 3, title: "침향", image: "/images/shopping/qimhyang.jpg", desc: "침향 제품을 소개하는 매장입니다." },
+  { id: 4, title: "차", image: "/images/shopping/tea.jpg", desc: "중국 전통차를 둘러보는 매장입니다." },
+  { id: 5, title: "한약", desc: "현지 한약 관련 제품을 소개하는 매장입니다." },
+  { id: 6, title: "동충하초", desc: "동충하초 관련 제품을 소개하는 매장입니다." },
+];

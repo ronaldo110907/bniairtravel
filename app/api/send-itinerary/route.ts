@@ -1,3 +1,4 @@
+import { baekdu2027Courses, includes as baekdu2027Includes, excludes as baekdu2027Excludes } from "@/data/baekdu-2027";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import {
@@ -345,6 +346,7 @@ export async function POST(request: Request) {
       phuquocCourse,
       guilinCourse,
       xiamenCourse,
+      baekdu2027Course,
     } = await request.json();
     console.log("MAIL PRODUCT:", product);
     console.log("PHUQUOC COURSE:", phuquocCourse);
@@ -576,8 +578,13 @@ export async function POST(request: Request) {
       },
     };
 
+    const selectedBaekdu2027 = baekdu2027Courses.find(item => item.key === baekdu2027Course) ?? baekdu2027Courses[0];
     const selectedProduct =
-  product === "baekdu"
+  product === "baekdu-2027" ? {
+    ...productData.baekdu, name: "백두산 2027", poster: "",
+    includes: baekdu2027Includes, excludes: baekdu2027Excludes,
+    itinerary3: selectedBaekdu2027.itinerary, itinerary4: selectedBaekdu2027.itinerary,
+  } : product === "baekdu"
     ? productData.baekdu
     : product === "zhangjiajie-2027"
       ? productData["zhangjiajie-2027"]
@@ -640,7 +647,7 @@ export async function POST(request: Request) {
           baseUrl: zhangjiajieMealBaseUrl,
           images: zhangjiajieMealImages,
         }
-      : product === "baekdu"
+      : (product === "baekdu" || product === "baekdu-2027")
           ? {
               baseUrl: baekduMealBaseUrl,
               images: baekduMealImages,
@@ -657,7 +664,7 @@ export async function POST(request: Request) {
                 }
               : undefined;
 
-    const displayCourse = isPhuquoc
+    const displayCourse = product === "baekdu-2027" ? selectedBaekdu2027.label : isPhuquoc
       ? "3박5일"
       : isGuilin
         ? selectedGuilinCourse.name
@@ -1402,7 +1409,7 @@ export async function POST(request: Request) {
     margin: 0 auto 28px;
   "
 >
-  <img
+  ${productInfo.poster ? `  <img
   src="${productInfo.poster}"
   alt="${productInfo.name} 여행 안내"
   width="320"
@@ -1415,7 +1422,7 @@ export async function POST(request: Request) {
       border: 0;
       border-radius: 14px;
     "
-  />
+  />` : ""}
 </div>
     <div
       style="

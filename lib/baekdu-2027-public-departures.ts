@@ -6,7 +6,7 @@ export async function getBaekdu2027Departures() {
   if (product.error) throw new Error("백두산 상품을 불러오지 못했습니다.");
   if (!product.data) return [];
   const result = await supabaseAdmin.from("departures")
-    .select("id,departure_date,course,variant,seat,price,price_note,status")
+    .select("id,departure_date,course,variant,seat,price,price_note,status,airline,is_special")
     .eq("product_id", product.data.id).order("departure_date").order("variant");
   if (result.error) throw new Error("백두산 출발일을 불러오지 못했습니다.");
   if (!result.data.length) return [];

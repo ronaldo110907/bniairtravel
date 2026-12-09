@@ -8,11 +8,12 @@ function harness() {
   const sent = [], cache = new Map();
   function load(file) {
     file = path.resolve(file);
+    if (file.endsWith(".json")) return JSON.parse(fs.readFileSync(file, "utf8"));
     if (cache.has(file)) return cache.get(file);
     const exports = {};
     cache.set(file, exports);
     const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
     }).outputText;
     new Function('require', 'exports', code)(id => {
       if (id === 'next/server') return { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } };
@@ -20,7 +21,7 @@ function harness() {
         emails = { send: async message => { sent.push(message); return { data: { id: 'test-only' }, error: null }; } };
       } };
       if (id.startsWith('@/')) return load(id.slice(2) + '.ts');
-      if (id.startsWith('.')) return load(path.resolve(path.dirname(file), id) + '.ts');
+      if (id.startsWith('.')) return load(path.resolve(path.dirname(file), id) + (id.endsWith('.json') ? '' : '.ts'));
       throw new Error(`Unexpected dependency: ${id}`);
     }, exports);
     return exports;
@@ -57,3 +58,15 @@ test('schedule text is escaped and absent schedules do not produce empty boxes',
   assert.ok(html.includes('A &amp; B &lt;tag&gt; &quot;quote&quot;<br />두 번째 줄'));
   assert.equal((html.match(/>상세 일정<\/strong>/g) ?? []).length, 1);
 });
+
+for (const key of ['standard3','standard4','south4']) {
+  test(`Baekdu 2027 ${key}: selected itinerary stays complete without old poster`, async () => {
+    const h=harness(); const {POST}=h.load('app/api/send-itinerary/route.ts');
+    const item=h.load('data/baekdu-2027.ts').baekdu2027Courses.find(c=>c.key===key);
+    const result=await POST({json:async()=>({product:'baekdu-2027',baekdu2027Course:key,course:item.course,email:'test@example.invalid',companyName:'test',managerName:'test',phone:'000',etc:''})});
+    assert.equal(result.status,200);
+    const html=h.sent[0].html;
+    assert(html.includes(item.label)); assert(!html.includes('/poster/baekdu.png'));
+    for(const day of item.itinerary) assert(html.includes(escape(day.schedule).replace(/\r\n|\r|\n/g,'<br />')));
+  });
+}

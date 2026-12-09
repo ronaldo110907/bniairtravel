@@ -1,3 +1,4 @@
+import { baekdu2027Courses, includes as baekdu2027Includes, excludes as baekdu2027Excludes } from "@/data/baekdu-2027";
 import { notFound } from "next/navigation";
 
 import {
@@ -160,6 +161,14 @@ type ShareProduct = {
 };
 
 const shareProducts: Record<string, ShareProduct> = {
+  "baekdu-2027": {
+    name: "백두산 2027", poster: "", flightInfo: baekduFlightInfo,
+    courses: Object.fromEntries(baekdu2027Courses.map(item => [item.key, {
+      name: item.label, itinerary: item.itinerary,
+      hotels: baekduHotels.map(hotel => ({ ...hotel, image: `https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/hotel/baekdu/${hotel.image}` })),
+      includes: baekdu2027Includes, excludes: baekdu2027Excludes,
+    }])),
+  },
   zhangjiajie: {
     name: "장가계",
     poster:
@@ -515,6 +524,7 @@ export default async function ShareItineraryPage({
           <p className="mt-4 text-gray-500">상세 여행 일정</p>
         </div>
 
+        {productData.poster && (
         <div className="mb-10 overflow-hidden rounded-[28px] border border-[#ece7df] bg-white p-4 shadow-sm">
           <img
             src={productData.poster}
@@ -522,6 +532,7 @@ export default async function ShareItineraryPage({
             className="mx-auto w-full max-w-[320px] rounded-2xl"
           />
         </div>
+        )}
 
         <div className="mb-10 overflow-hidden rounded-[28px] border border-[#ece7df] bg-white shadow-sm">
           <div className="border-b border-[#ece7df] bg-[#faf8f4] px-6 py-4 text-lg font-bold">

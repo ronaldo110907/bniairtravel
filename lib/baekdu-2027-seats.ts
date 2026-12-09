@@ -1,6 +1,6 @@
 export type BaekduDeparture = {
   id: string; departure_date: string; course: string; variant: string | null;
-  seat: number; price: number | null; price_note: string | null; status: string;
+  seat: number; price: number | null; price_note: string | null; status: string; airline: string; is_special: boolean;
 };
 export type BaekduBooking = {
   departure_id: string | null; status: string | null; people_count: number | null;
