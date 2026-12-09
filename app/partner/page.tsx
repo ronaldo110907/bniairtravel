@@ -72,7 +72,7 @@ export default function PartnerPage() {
                   </p>
 
                   <div className="mt-6 grid grid-cols-2 gap-3">
-                    {["zhangjiajie-2027", "xiamen"].includes(product.slug)? (
+                    {["zhangjiajie-2027", "xiamen", "baekdu-2027"].includes(product.slug)? (
   <Link
     href={`/partner/${product.slug}`}
     className="rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-slate-700"

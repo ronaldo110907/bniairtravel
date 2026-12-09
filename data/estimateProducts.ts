@@ -1,4 +1,5 @@
 import type { ItineraryItem } from "@/data/xiamen";
+import { baekdu2027Courses, includes as baekdu2027Includes, excludes as baekdu2027Excludes, baekdu2027Notice } from "@/data/baekdu-2027";
 
 import {
   itineraryValue3N5D,
@@ -161,6 +162,20 @@ const xiamenTourShopping = "찻집 · 라텍스 · 침향 중 2곳";
 const xiamenRemarks = "이스타항공 위탁수하물 1인 15kg, 1Bag 기준";
 
 export const estimateProducts: EstimateProductPreset[] = [
+  ...baekdu2027Courses.map(course => ({
+    id: `baekdu-2027-${course.key}`,
+    region: "백두산 2027",
+    stay: course.course,
+    type: course.variant,
+    productName: `청주출발 백두산 2027 ${course.label}`,
+    travelPeriod: course.course,
+    includes: listToText(baekdu2027Includes),
+    excludes: listToText(baekdu2027Excludes),
+    shopping: `${course.course === "3박4일" ? "2곳" : "3곳"}+농산물 (라텍스·콜라겐·침향·차·한약·동충하초 중)`,
+    options: "노옵션",
+    remarks: baekdu2027Notice,
+    days: itineraryToDays(`baekdu-2027-${course.key}`, course.itinerary),
+  })),
   // ======================================================
   // 하문 - 실속 3박5일
   // ======================================================

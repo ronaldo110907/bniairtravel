@@ -15,12 +15,12 @@ const destinations = [
     href: "/zhangjiajie-2027",
   },
   {
-    title: "백두산",
+    title: "백두산 2027",
     subtitle: "DISCOVER CHINA",
-    period: "2026.06.02 ~ 2026.10.24",
-    description: "천지를 마주하는 평생의 감동.",
+    period: "2027.06 ~ 2027.10 출발 예정 · 상품가 미정",
+    description: "천지를 마주하는 세 가지 여행. 3박4일과 두 가지 4박5일 코스.",
     image: "/images/baekdu/cover.jpg",
-    href: "/baekdu",
+    href: "/baekdu-2027",
   },
   {
     title: "푸꾸옥",

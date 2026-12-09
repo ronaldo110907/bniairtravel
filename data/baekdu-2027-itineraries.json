@@ -1,0 +1,232 @@
+[
+  [
+    {
+      "day": "DAY 1",
+      "icon": "✈️",
+      "title": "청주 출발 · 도문 · 이도백하",
+      "description": "청주 출발 · 도문 · 이도백하",
+      "schedule": "청주 국제공항 1층 3번게이트 안 좌측 여행사미팅 데스크 미팅\n청주 국제공항 출발 – 이스타항공 탑승 예정\n연길 국제공항 도착 후 가이드 미팅 후 도문으로 이동(약 50분)\n▶북한과 중국의 국경 [두만강 접경지대 및 강변공원]\n** 강변공원에서 티타임(커피 or 음료수 1잔/1인 제공) **\n이도백하로 이동(약 3시간 소요) 석식 후 호텔투숙 및 휴식",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/tumen.jpg",
+      "places": [],
+      "duration": "3박4일",
+      "meals": {
+        "breakfast": "-----",
+        "lunch": "냉면+꿔바로우",
+        "dinner": "소불고기전골"
+      },
+      "hotel": "이도백하 – 금수학 호텔 ★★★★☆(준5성) 또는 동급"
+    },
+    {
+      "day": "DAY 2",
+      "icon": "🏔️",
+      "title": "백두산 서파 · 마사지",
+      "description": "백두산 서파 · 마사지",
+      "schedule": "호텔 조식 후 서백두산(서파) 이동(약 1시간 30분소요)\n▶1442개 계단을 도보로 올라 [백두산 서파 천지 감상]\n▶북한과 중국의 서쪽 경계선 [37호 경계비]\n▶천지의 용암이 분출하여 형성된 [금강대협곡]\n▶1800여종의 야생화 군락지 [고산화원-차창]\n이도백하로 이동\n♣여행의 피로를 풀어주는 [발+전신마사지 90분-팁별도]\n호텔 투숙 및 휴식 ♨온천욕 가능 : 수영복 개별 준비요망, 대여 안됨",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/thumb.jpg",
+      "places": [],
+      "duration": "3박4일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "산채비빔밥",
+        "dinner": "삼겹살무제한"
+      },
+      "hotel": "이도백하 - 금수학호텔 ★★★★☆(준5성) 또는 동급"
+    },
+    {
+      "day": "DAY 3",
+      "icon": "🏔️",
+      "title": "백두산 북파 · 용정 · 연길",
+      "description": "백두산 북파 · 용정 · 연길",
+      "schedule": "호텔 조식 후 북백두산(북파) 이동(약 30분 소요)\n▶민족의 영산 백두산의 영봉 천문봉 [북파 천지 감상]\n– 10인승 봉고차 왕복\n▶2774M에서 떨어지는 장엄한 폭포 [장백폭포]\n▶37℃ ~ 82℃ 의 자연 온천 [유황 온천지대-계란 맛보기 제공]\n용정으로 이동(약 1시간 30분 소요)\n▶독립운동과 항일정신의 상징인 [일송정+해란강-차창관광]\n▶용정 지명의 기원 [용드레 우물]\n연길로 이동(약 30분 소요)\n▶[연변대학 왕흥거리+부르하통하 야경-차창]\n호텔 투숙 및 휴식",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/hero.jpg",
+      "places": [],
+      "duration": "3박4일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "현지식",
+        "dinner": "양꼬치무제한"
+      },
+      "hotel": "연길 - 국제호텔 ★★★★★(5성) 또는 동급"
+    },
+    {
+      "day": "DAY 4",
+      "icon": "✈️",
+      "title": "연길 출발 · 청주 도착",
+      "description": "연길 출발 · 청주 도착",
+      "schedule": "호텔 조식 후\n공항으로 이동\n연길 국제공항 출발 – 이스타방항공 탑승예정\n청주 국제공항 도착",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/jindalle.jpg",
+      "places": [],
+      "duration": "3박4일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "도시락",
+        "dinner": "-----"
+      },
+      "hotel": "해당없음"
+    }
+  ],
+  [
+    {
+      "day": "DAY 1",
+      "icon": "✈️",
+      "title": "청주 출발 · 용정 · 이도백하",
+      "description": "청주 출발 · 용정 · 이도백하",
+      "schedule": "청주 국제공항 1층 3번게이트 안 좌측 여행사미팅 데스크 미팅\n청주 국제공항 출발 – 이스타항공 탑승 예정\n연길 국제공항 도착 후 가이드 미팅\n중식 후 용정으로 이동(약 30분 소요)\n▶윤동주 시인 생가 방문\n▶독립운동과 항일정신의 상징인 [일송정+해란강-차창관광]\n▶용정 지명의 기원 [용드레 우물]\n이도백하로 이동(약 2시간 소요) 석식 후\n호텔 투숙 및 휴식 ♨온천욕 가능 : 수영복 개별 준비요망, 대여 안됨",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/yundongju.jpg",
+      "places": [],
+      "duration": "4박5일",
+      "meals": {
+        "breakfast": "-----",
+        "lunch": "냉면+꿔바로우",
+        "dinner": "소불고기전골"
+      },
+      "hotel": "이도백하 - 금수학호텔 ★★★★☆(준5성) 또는 동급"
+    },
+    {
+      "day": "DAY 2",
+      "icon": "🏔️",
+      "title": "백두산 서파 · 마사지",
+      "description": "백두산 서파 · 마사지",
+      "schedule": "호텔 조식 후 서백두산(서파) 이동(약 1시간 30분 소요)\n▶1442개 계단을 도보로 올라 [백두산 서파 천지 감상]\n▶북한과 중국의 서쪽 경계선 [37호 경계비]\n▶천지의 용암이 분출하여 형성된 [금강대협곡]\n▶1800여종의 야생화 군락지 [고산화원-차창]\n♣여행의 피로를 풀어주는 [발+전신마사지 90분-팁별도]\n호텔 투숙 및 휴식 ♨온천욕 가능 : 수영복 개별 준비요망, 대여 안됨",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/thumb.jpg",
+      "places": [],
+      "duration": "4박5일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "현지식",
+        "dinner": "삼겹살무제한"
+      },
+      "hotel": "이도백하 - 금수학호텔 ★★★★☆(준5성) 또는 동급"
+    },
+    {
+      "day": "DAY 3",
+      "icon": "🏔️",
+      "title": "백두산 북파 · 5D 체험",
+      "description": "백두산 북파 · 5D 체험",
+      "schedule": "호텔 조식 후 북백두산(북파) 이동(약 30분 소요)\n▶민족의 영산 백두산의 영봉 천문봉 [북파 천지 감상]\n– 10인승 봉고차 왕복\n▶2774M에서 떨어지는 장엄한 폭포 [장백폭포]\n▶37℃ ~ 82℃ 의 자연 온천 [유황 온천지대-계란 맛보기 제공]\n연길로 이동(2시간 소요)\n♣ 특전 -- 백두산 5D 플라잉체험\n호텔 투숙 및 휴식",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/hero.jpg",
+      "places": [],
+      "duration": "4박5일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "현지식",
+        "dinner": "산천어회+매운탕"
+      },
+      "hotel": "연길 - 국제호텔 ★★★★★(5성) 또는 동급"
+    },
+    {
+      "day": "DAY 4",
+      "icon": "🏔️",
+      "title": "도문 · 연길",
+      "description": "도문 · 연길",
+      "schedule": "호텔 조식 후 도문으로 이동(약 1시간 30분 소요)\n▶북한과 중국의 국경 [두만강 접경지대 및 강변공원]\n** 강변공원에서 티타임(커피 or 음료수 1잔/1인 제공) **\n연길로 이동(약 45분 소요)\n▶[연변대학 왕흥거리+부르하통하 야경-차창]\n호텔 투숙 및 휴식",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/tumen.jpg",
+      "places": [],
+      "duration": "4박5일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "연변요리",
+        "dinner": "양꼬치무제한"
+      },
+      "hotel": "연길 - 국제호텔 ★★★★★(5성) 또는 동급"
+    },
+    {
+      "day": "DAY 5",
+      "icon": "✈️",
+      "title": "연길 출발 · 청주 도착",
+      "description": "연길 출발 · 청주 도착",
+      "schedule": "호텔 조식 후\n▶연변 조선족자치구의 심장 [진달래광장]\n공항으로 이동\n연길 국제공항 출발 – 이스타항공 탑승예정\n청주 국제공항 도착",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/jindalle.jpg",
+      "places": [],
+      "duration": "4박5일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "도시락",
+        "dinner": "-----"
+      },
+      "hotel": "해당없음"
+    }
+  ],
+  [
+    {
+      "day": "DAY 1",
+      "icon": "✈️",
+      "title": "청주 출발 · 도문 · 송강하",
+      "description": "청주 출발 · 도문 · 송강하",
+      "schedule": "청주 국제공항 1층 3번게이트 안 좌측 여행사미팅 데스크 미팅\n청주 국제공항 출발 – 이스타항공 탑승 예정\n연길 국제공항 도착 후 가이드 미팅\n중식 후 도문으로 이동(약 1시간 소요)\n▶북한과 중국의 국경 [두만강 접경지대 및 강변공원]\n** 강변공원에서 티타임(커피 or 음료수 1잔/1인 제공) **\n송강하로 이동(약 3시간 30분 소요) 석식 후 호텔 투숙 및 휴식",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/tumen.jpg",
+      "places": [],
+      "duration": "4박5일",
+      "meals": {
+        "breakfast": "-----",
+        "lunch": "냉면+탕수육",
+        "dinner": "동북요리"
+      },
+      "hotel": "송강하 - 란호텔 ★★★★☆(준5성) 또는 동급"
+    },
+    {
+      "day": "DAY 2",
+      "icon": "🏔️",
+      "title": "백두산 남파",
+      "description": "백두산 남파",
+      "schedule": "호텔 조식 후 남백두산(남파)로 이동(약 2시간 소요)\n▶북한과 중국의 남쪽 경계선 36호 경계비, 천지조망\n▶압록강대협곡, 쌍화폭포\n송강하로 이동(약 2시간 소요) 후 석식\n호텔 투숙 및 휴식",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/hero.jpg",
+      "places": [],
+      "duration": "4박5일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "현지식",
+        "dinner": "삼겹살무제한"
+      },
+      "hotel": "송강하 - 란호텔 ★★★★☆(준5성) 또는 동급"
+    },
+    {
+      "day": "DAY 3",
+      "icon": "🏔️",
+      "title": "백두산 서파 · 마사지",
+      "description": "백두산 서파 · 마사지",
+      "schedule": "호텔 조식 후 서백두산(서파) 이동(약 1시간 30분 소요)\n▶1442개 계단을 도보로 올라 [백두산 서파 천지 감상]\n▶북한과 중국의 서쪽 경계선 [37호 경계비]\n▶천지의 용암이 분출하여 형성된 [금강대협곡]\n▶1800여종의 야생화 군락지 [고산화원-차창]\n♣여행의 피로를 풀어주는 [발+전신마사지 90분-팁별도]\n이도백하로 이동 후 석식\n호텔 투숙 및 휴식 ♨온천욕 가능 : 수영복 개별 준비요망, 대여 안됨",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/thumb.jpg",
+      "places": [],
+      "duration": "4박5일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "산채비빔밥",
+        "dinner": "산천어회+매운탕"
+      },
+      "hotel": "이도백하 - 금수학호텔 ★★★★☆(준5성) 또는 동급"
+    },
+    {
+      "day": "DAY 4",
+      "icon": "🏔️",
+      "title": "백두산 북파 · 용정 · 연길",
+      "description": "백두산 북파 · 용정 · 연길",
+      "schedule": "호텔 조식 후 북백두산(북파) 이동(약 30분 소요)\n▶민족의 영산 백두산의 영봉 천문봉 [북파 천지 감상]\n– 10인승 봉고차 왕복\n▶2774M에서 떨어지는 장엄한 폭포 [장백폭포]\n▶37℃ ~ 82℃ 의 자연 온천 [유황 온천지대-계란 맛보기 제공]\n중식 후 용정으로 이동(약 2시간 소요)\n▶독립운동과 항일정신의 상징인 [일송정+해란강-차창관광\n▶용정 지명의 기원 [용드레 우물]\n연길로 이동(약 40분 소요)\n▶[연변대학 왕흥거리+부르하통하 야경-차창]\n호텔 투숙 및 휴식",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/hero.jpg",
+      "places": [],
+      "duration": "4박5일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "현지식",
+        "dinner": "양꼬치무제한"
+      },
+      "hotel": "연길 - 국제호텔 ★★★★☆(준5성) 또는 동급"
+    },
+    {
+      "day": "DAY 5",
+      "icon": "✈️",
+      "title": "연길 출발 · 청주 도착",
+      "description": "연길 출발 · 청주 도착",
+      "schedule": "호텔 조식 후\n▶연변 조선족자치구의 심장 [진달래광장]\n공항으로 이동\n연길 국제공항 출발 – 이스타항공 탑승예정\n청주 국제공항 도착",
+      "image": "https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/jindalle.jpg",
+      "places": [],
+      "duration": "4박5일",
+      "meals": {
+        "breakfast": "호텔식",
+        "lunch": "도시락",
+        "dinner": "-----"
+      },
+      "hotel": "해당없음"
+    }
+  ]
+]

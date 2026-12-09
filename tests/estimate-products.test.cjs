@@ -8,9 +8,14 @@ function load(file) {
   if (cache.has(file)) return cache.get(file);
   const exports = {}; cache.set(file, exports);
   const code = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
   }).outputText;
   new Function('require', 'exports', code)(id => {
+    if (id.startsWith('./')) {
+      const target = path.resolve(path.dirname(file), id);
+      if (id.endsWith('.json')) return JSON.parse(fs.readFileSync(target, 'utf8'));
+      return load(target + '.ts');
+    }
     assert.ok(id.startsWith('@/data/'), `Unexpected import ${id}`);
     return load(id.slice(2) + '.ts');
   }, exports);
@@ -46,5 +51,11 @@ for (const [stay, key] of [['3박4일','itinerary3N4D'],['4박5일','itinerary4N
   assert.equal(p.shopping, current.shopping.map(i => i.title).join(' · '));
 }
 assert.equal(new Set(estimateProducts.map(p => p.id)).size, estimateProducts.length);
+const baekdu2027 = load('data/baekdu-2027.ts');
+for (const course of baekdu2027.baekdu2027Courses) {
+  const preset = estimateProducts.find(p => p.id === `baekdu-2027-${course.key}`);
+  assert.ok(preset, `Missing 2027 Baekdu course ${course.key}`);
+  assert.deepEqual(presetContent(preset.days), course.itinerary.map(dayContent));
+}
 assert.equal(estimateProducts.filter(p => p.region === '장가계').length, 2);
 console.log(`PASS ${covered} shared itineraries covered; 2027 courses, flights, meals, hotels and terms match public source; legacy season retained`);
