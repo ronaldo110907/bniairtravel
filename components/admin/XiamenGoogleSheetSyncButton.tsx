@@ -9,7 +9,7 @@ export default function XiamenGoogleSheetSyncButton() {
     if (isSyncing) return;
 
     const confirmed = window.confirm(
-      "하문·장가계 예약 데이터를 각 구글 좌석표에 동기화하시겠습니까?",
+      "하문·장가계·백두산 예약 데이터를 각 구글 좌석표에 동기화하시겠습니까?",
     );
 
     if (!confirmed) return;
@@ -17,9 +17,19 @@ export default function XiamenGoogleSheetSyncButton() {
     try {
       setIsSyncing(true);
 
-      const targets = [{ slug: "xiamen", name: "하문" }, { slug: "zhangjiajie", name: "장가계" }];
-      const results = await Promise.allSettled(targets.map(async ({ slug, name }) => {
-        const response = await fetch(`/api/admin/${slug}/sync-google-sheet`, { method: "POST" });
+      const targets = [
+  { slug: "xiamen", name: "하문" },
+  { slug: "zhangjiajie", name: "장가계" },
+  { slug: "baekdu", name: "백두산" },
+];
+
+const results = await Promise.allSettled(targets.map(async ({ slug, name }) => {
+  const endpoint =
+    slug === "baekdu"
+      ? "/api/admin/baekdu/sync-seats"
+      : `/api/admin/${slug}/sync-google-sheet`;
+
+  const response = await fetch(endpoint, { method: "POST" });
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || "동기화 실패");
         const usage = result.data?.seatUsage;
@@ -56,7 +66,7 @@ export default function XiamenGoogleSheetSyncButton() {
         <span className="flex flex-col items-center leading-tight">
           <span>📊 구글시트 좌석 동기화</span>
           <span className="mt-1 text-[10px] font-medium text-green-100">
-            하문 17:00 · 장가계 17:05 자동 동기화
+            하문 17:00 · 장가계 17:05 · 백두산 17:10 자동 동기화
           </span>
         </span>
       )}

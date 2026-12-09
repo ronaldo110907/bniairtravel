@@ -22,7 +22,7 @@ import { supabase } from "@/lib/supabase";
 import { baekdu2027Courses, baekdu2027Document, baekdu2027Notice, flightInfo, mealBaseUrl, mealImages, includes, excludes, shopping } from "@/data/baekdu-2027";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "2027 백두산 | BNI AIR TRAVEL", description: "청주 출발 이스타항공 · 백두산 3박4일, 4박5일 서파·북파 / 남파·서파·북파. 2027년 6~10월 출발 예정, 상품가 미정." };
+export const metadata: Metadata = { title: "2027 백두산 | BNI AIR TRAVEL", description: "청주 출발 이스타항공 · 백두산 3박4일, 4박5일 서파·북파 / 남파·서파·북파. 2027년 6월 1일 ~ 10월 25일 운항, 상품가 미정." };
 
 export default async function Baekdu2027Page() {
   const { data: galleryProduct } = await supabase.from("products").select("id,title").eq("slug", "baekdu").single();
@@ -32,7 +32,13 @@ export default async function Baekdu2027Page() {
     <main className="bg-[#f7f3ec] pb-24 text-slate-900 lg:pb-0">
       <BaekduSeasonLinks year={2027} />
       <ProductHero product={product} />
-      <StickyBookingBar product="백두산 2027" departure="청주공항" price="출발일 확인" hwpFile={baekdu2027Document} />
+      <StickyBookingBar
+  product="백두산 2027"
+  departure="청주공항"
+  price="출발일 확인"
+  hwpFile={baekdu2027Document}
+  seatStatusUrl="https://docs.google.com/spreadsheets/d/1BfAxFSeHggt_YB98cl_4VW2xpwsPdMnW37km74cq28I/edit?gid=0#gid=0"
+/>
       <div className="mx-auto mt-10 max-w-6xl px-4"><ItineraryEmailButton product="baekdu-2027" /></div>
       <Baekdu2027Departures />
       {Number(product.price_from) > 0 && <PriceCard product={product} />}
