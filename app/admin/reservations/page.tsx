@@ -333,6 +333,12 @@ function getDepartureBackground(
 
 function ReservationsContent() {
   const [list, setList] = useState<Reservation[]>([]);
+  const [paymentStatusMap, setPaymentStatusMap] = useState<
+  Record<string, string>
+>({});
+
+const [paymentStatusLoading, setPaymentStatusLoading] = useState(true);
+const [paymentStatusError, setPaymentStatusError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -1889,6 +1895,60 @@ sort_order: currentTotalCount + index,
 
     await loadReservations();
   }
+  async function loadPaymentStatuses(reservationIds: string[]) {
+  setPaymentStatusLoading(true);
+  setPaymentStatusError(false);
+
+  try {
+    const statusMap: Record<string, string> = {};
+    const priority: Record<string, number> = {
+      "기타": 1,
+      "계약금": 2,
+      "중도금": 3,
+      "잔금": 4,
+    };
+
+    for (let i = 0; i < reservationIds.length; i += 100) {
+      const ids = reservationIds.slice(i, i + 100);
+
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase
+          .from("reservation_payments")
+          .select("reservation_id,payment_type,amount")
+          .in("reservation_id", ids)
+          .order("id", { ascending: true })
+          .range(offset, offset + 499);
+
+        if (error) throw error;
+
+        for (const payment of data ?? []) {
+          if (!(Number(payment.amount) > 0)) continue;
+
+          const id = String(payment.reservation_id);
+          const type = payment.payment_type || "기타";
+          const current = statusMap[id];
+
+          if (
+            !current ||
+            (priority[type] || 1) > (priority[current] || 1)
+          ) {
+            statusMap[id] = type;
+          }
+        }
+
+        if ((data?.length ?? 0) < 500) break;
+      }
+    }
+
+    setPaymentStatusMap(statusMap);
+  } catch (error) {
+    console.error("PAYMENT STATUS ERROR", error);
+    setPaymentStatusMap({});
+    setPaymentStatusError(true);
+  } finally {
+    setPaymentStatusLoading(false);
+  }
+}
   async function loadReservations() {
     setLoading(true);
 
@@ -2005,7 +2065,11 @@ for (let from = 0; ; from += 1000) {
       }));
 
       setList(mappedData as Reservation[]);
-      setSummaryDepartures(seatSummaryData);
+setSummaryDepartures(seatSummaryData);
+
+void loadPaymentStatuses(
+  mappedData.map((item) => String(item.id)),
+);
     } catch (error) {
       console.error("LOAD RESERVATIONS CATCH", error);
       setList([]);
@@ -3143,8 +3207,28 @@ function resetFilters() {
                             #{item.id.slice(0, 6)}
                           </td>
                           <td className="whitespace-nowrap px-4 py-4 font-semibold text-gray-900">
-                            {item.name || "-"}
-                          </td>
+  {item.name || "-"}
+
+  {item.status !== "취소" && (
+    <div className="mt-1 text-xs font-medium">
+      {paymentStatusLoading ? (
+        <span className="text-gray-400">입금 확인 중...</span>
+      ) : paymentStatusError ? (
+        <span className="text-gray-400">입금 확인 불가</span>
+      ) : paymentStatusMap[item.id] === "잔금" ? (
+        <span className="text-blue-600">✓ 잔금 입금</span>
+      ) : paymentStatusMap[item.id] === "중도금" ? (
+        <span className="text-amber-600">✓ 중도금 입금</span>
+      ) : paymentStatusMap[item.id] === "계약금" ? (
+        <span className="text-emerald-600">✓ 계약금 입금</span>
+      ) : paymentStatusMap[item.id] ? (
+        <span className="text-gray-600">✓ 기타 입금</span>
+      ) : (
+        <span className="text-red-500">● 미입금</span>
+      )}
+    </div>
+  )}
+</td>
 
                           <td className="whitespace-nowrap px-4 py-4 text-center">
                             {(() => {
