@@ -349,9 +349,7 @@ function ReservationsContent() {
   const [createdFrom, setCreatedFrom] = useState("");
   const [createdTo, setCreatedTo] = useState("");
   const [page, setPage] = useState(1);
-  const [openDepartureDate, setOpenDepartureDate] = useState<string | null>(
-    null,
-  );
+  const [closedDepartureDates, setClosedDepartureDates] = useState<string[]>([]);
 
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -3091,15 +3089,17 @@ function resetFilters() {
                         <button
                           type="button"
                           onClick={() =>
-                            setOpenDepartureDate((current) =>
-                              current === group.date ? null : group.date,
-                            )
-                          }
+  setClosedDepartureDates((current) =>
+    current.includes(group.date)
+      ? current.filter((date) => date !== group.date)
+      : [...current, group.date],
+  )
+}
                           className="grid w-full grid-cols-[30%_40%_30%] items-center text-left"
                         >
                           <div className="flex items-center gap-2 font-bold text-blue-900">
                             <span>
-                              {openDepartureDate === group.date ? "▼" : "▶"}
+                              {closedDepartureDates.includes(group.date) ? "▶" : "▼"}
                             </span>
                             <span>
                               {group.date === "미지정"
@@ -3128,7 +3128,7 @@ function resetFilters() {
                       </td>
                     </tr>
 
-                    {openDepartureDate === group.date &&
+                    {!closedDepartureDates.includes(group.date) &&
                       group.reservations.map((item) => (
                         <tr
                           key={item.id}
