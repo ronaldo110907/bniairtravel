@@ -1906,10 +1906,23 @@ sort_order: currentTotalCount + index,
       "계약금": 2,
       "중도금": 3,
       "잔금": 4,
+      "정산완료": 5,
     };
 
     for (let i = 0; i < reservationIds.length; i += 100) {
       const ids = reservationIds.slice(i, i + 100);
+      const { data: completedSettlements, error: settlementError } =
+  await supabase
+    .from("reservation_settlements")
+    .select("reservation_id")
+    .in("reservation_id", ids)
+    .eq("is_completed", true);
+
+if (settlementError) throw settlementError;
+
+for (const settlement of completedSettlements ?? []) {
+  statusMap[String(settlement.reservation_id)] = "정산완료";
+}
 
       for (let offset = 0; ; offset += 500) {
         const { data, error } = await supabase
@@ -3215,8 +3228,10 @@ function resetFilters() {
         <span className="text-gray-400">입금 확인 중...</span>
       ) : paymentStatusError ? (
         <span className="text-gray-400">입금 확인 불가</span>
-      ) : paymentStatusMap[item.id] === "잔금" ? (
-        <span className="text-blue-600">✓ 잔금 입금</span>
+      ) : paymentStatusMap[item.id] === "정산완료" ? (
+  <span className="font-bold text-emerald-700">✓ 정산 완료</span>
+) : paymentStatusMap[item.id] === "잔금" ? (
+  <span className="text-blue-600">✓ 잔금 입금</span>
       ) : paymentStatusMap[item.id] === "중도금" ? (
         <span className="text-amber-600">✓ 중도금 입금</span>
       ) : paymentStatusMap[item.id] === "계약금" ? (
