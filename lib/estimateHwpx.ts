@@ -146,7 +146,12 @@ export async function generateEstimateHwpx(data: EstimateDocument, template?: Ar
     const run = doc.createElementNS(HP, "hp:run");
     run.setAttribute("charPrIDRef", char);
     const t = doc.createElementNS(HP, "hp:t");
-    t.textContent = text; run.append(t); p.append(run);
+    t.textContent = text.replace(
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,
+  ""
+);
+run.append(t);
+p.append(run);
     return p;
   }
 
@@ -232,7 +237,16 @@ export async function generateEstimateHwpx(data: EstimateDocument, template?: Ar
   zip.file("Contents/header.xml", new XMLSerializer().serializeToString(header));
   zip.file("Preview/PrvText.txt", all(doc, "t").map(t => t.textContent).join("\n"));
   zip.remove("Preview/PrvImage.png");
-  return zip.generateAsync({ type: "blob", mimeType: "application/hwp+zip", compression: "DEFLATE" });
+
+zip.file("mimetype", "application/hwp+zip", {
+  compression: "STORE",
+});
+
+return zip.generateAsync({
+  type: "blob",
+  mimeType: "application/hwp+zip",
+  compression: "DEFLATE",
+});
 }
 
 export async function downloadEstimateHwpx(data: EstimateDocument) {
