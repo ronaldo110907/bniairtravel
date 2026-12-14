@@ -201,11 +201,18 @@ export async function PATCH(request: Request) {
       return fail("포스터 정보를 확인해 주세요.");
     }
     
-        const departureId = body.departure_id
-      ? String(body.departure_id).trim()
-      : null;
+    const targetsChanged = body.departure_ids !== undefined || body.departure_id !== undefined;
+    const rawIds = body.departure_ids !== undefined
+      ? body.departure_ids
+      : body.departure_id ? [body.departure_id] : [];
+    if (!Array.isArray(rawIds) || rawIds.length > 500 || rawIds.some(value =>
+      typeof value !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+    )) {
+      return fail("대상 출발일을 확인해 주세요.");
+    }
+    const departureIds = [...new Set<string>(rawIds)];
 
-    if (departureId) {
+    if (targetsChanged && departureIds.length) {
       const { data: currentPoster, error: posterError } =
         await supabaseAdmin
           .from("partner_posters")
@@ -228,15 +235,14 @@ export async function PATCH(request: Request) {
         return fail("여행상품 정보를 찾을 수 없습니다.");
       }
 
-      const { data: departure, error: departureError } =
+      const { data: selectedDepartures, error: departureError } =
         await supabaseAdmin
           .from("departures")
           .select("id")
-          .eq("id", departureId)
-          .eq("product_id", product.id)
-          .maybeSingle();
+          .in("id", departureIds)
+          .eq("product_id", product.id);
 
-      if (departureError || !departure) {
+      if (departureError || selectedDepartures?.length !== departureIds.length) {
         return fail("해당 상품의 올바른 출발일을 선택해 주세요.");
       }
     }
@@ -256,13 +262,14 @@ export async function PATCH(request: Request) {
     const { data, error } = await supabaseAdmin
       .from("partner_posters")
       .update({
-  title,
-  is_visible: body.is_visible,
-  expires_at: expiresAt,
-  ...(body.departure_id !== undefined
-    ? { departure_id: departureId }
-    : {}),
-})
+        title,
+        is_visible: body.is_visible,
+        expires_at: expiresAt,
+        ...(targetsChanged ? {
+          departure_ids: departureIds,
+          departure_id: departureIds[0] ?? null,
+        } : {}),
+      })
       .eq("id", id)
       .select()
       .single();

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { posterDepartureIds, hasAvailablePosterDeparture } from "@/lib/partner-poster-departures";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 export const runtime = "nodejs";
@@ -137,7 +138,7 @@ export async function GET(request: Request) {
     const { data, error } = await supabaseAdmin
       .from("partner_posters")
       .select(
-        "id, title, image_path, expires_at, price_fields, departure_id"
+        "id, title, image_path, expires_at, price_fields, departure_id, departure_ids"
       )
       .eq("product_slug", slug)
       .eq("is_visible", true)
@@ -155,34 +156,21 @@ export async function GET(request: Request) {
 
     const posters = await Promise.all(
       (data ?? []).map(async (poster) => {
-        // 대상 출발일이 지정된 경우에만 자동 노출 판단
-        if (poster.departure_id) {
-          try {
-            if (!availabilityCache.has(poster.departure_id)) {
-              availabilityCache.set(
-                poster.departure_id,
-                isDepartureAvailable(
-                  poster.departure_id,
-                  product.id
-                )
+        const available = await hasAvailablePosterDeparture(
+          posterDepartureIds(poster),
+          departureId => {
+            if (!availabilityCache.has(departureId)) {
+              availabilityCache.set(departureId,
+                isDepartureAvailable(departureId, product.id).catch(error => {
+                  console.error("PARTNER POSTER SEAT ERROR", error);
+                  return false;
+                })
               );
             }
-
-            const available = await availabilityCache.get(
-              poster.departure_id
-            );
-
-            if (!available) return null;
-          } catch (seatError) {
-            // 좌석 확인 실패 시 잘못된 특가 노출 방지
-            console.error(
-              "PARTNER POSTER SEAT ERROR",
-              seatError
-            );
-
-            return null;
+            return availabilityCache.get(departureId)!;
           }
-        }
+        );
+        if (!available) return null;
 
         const expiresIn = poster.expires_at
           ? Math.min(

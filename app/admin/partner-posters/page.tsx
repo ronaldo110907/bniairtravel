@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { posterDepartureIds } from "@/lib/partner-poster-departures";
 import { supabase } from "@/lib/supabase";
 
 type Product = {
@@ -17,6 +18,7 @@ type Poster = {
   is_visible: boolean;
   expires_at: string | null;
   departure_id: string | null;
+  departure_ids?: string[] | null;
 };
 
 type Departure = {
@@ -172,7 +174,7 @@ setDepartures(departureData ?? []);
           title: poster.title,
           is_visible: poster.is_visible,
           expires_at: poster.expires_at,
-          departure_id: poster.departure_id ?? null,
+          departure_ids: posterDepartureIds(poster),
         }),
       });
 
@@ -419,48 +421,41 @@ setDepartures(departureData ?? []);
                       대상 출발일 · 자동 노출 관리
                     </label>
 
-                    <select
-                      value={poster.departure_id ?? ""}
-                      disabled={busy}
-                      onChange={(e) =>
-                        updateLocal(poster.id, {
-                          departure_id: e.target.value || null,
-                        })
-                      }
-                      className="w-full rounded-lg border border-sky-200 bg-white px-4 py-3 text-sm"
-                    >
-                      <option value="">
-                        미지정 · 기존 공개 설정 유지
-                      </option>
-
+                    <p className="mb-2 text-xs text-sky-800">
+                      여러 날짜 선택 가능 · {posterDepartureIds(poster).length}개 선택
+                      {posterDepartureIds(poster).length === 0 && " · 미지정 시 기존 공개 설정 유지"}
+                    </p>
+                    <div className="max-h-48 overflow-y-auto rounded-lg border border-sky-200 bg-white p-2">
                       {departures
-                        .filter(
-                          (departure) =>
-                            departure.product_id ===
-                            products.find(
-                              (product) =>
-                                product.slug === poster.product_slug
-                            )?.id
-                        )
-                        .map((departure) => (
-                          <option
-                            key={departure.id}
-                            value={departure.id}
-                          >
-                            {departure.departure_date}
-                            {" · "}
-                            {departure.course}
-                            {departure.variant
-                              ? ` · ${departure.variant}`
-                              : ""}
-                            {" · "}
-                            {departure.status}
-                          </option>
+                        .filter(departure => departure.product_id === products.find(product => product.slug === poster.product_slug)?.id)
+                        .map(departure => (
+                          <label key={departure.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm hover:bg-sky-50">
+                            <input
+                              type="checkbox"
+                              disabled={busy}
+                              checked={posterDepartureIds(poster).includes(departure.id)}
+                              onChange={e => updateLocal(poster.id, {
+                                departure_ids: e.target.checked
+                                  ? [...posterDepartureIds(poster), departure.id]
+                                  : posterDepartureIds(poster).filter(id => id !== departure.id),
+                              })}
+                            />
+                            {departure.departure_date} · {departure.course}
+                            {departure.variant ? ` · ${departure.variant}` : ""} · {departure.status}
+                          </label>
                         ))}
-                    </select>
+                      {posterDepartureIds(poster).filter(id => !departures.some(departure => departure.id === id)).map(id => (
+                        <label key={id} className="flex items-center gap-2 px-2 py-2 text-sm text-gray-500">
+                          <input type="checkbox" checked disabled={busy} onChange={() => updateLocal(poster.id, {
+                            departure_ids: posterDepartureIds(poster).filter(selected => selected !== id),
+                          })} />
+                          삭제되었거나 조회할 수 없는 출발일 (판매 불가)
+                        </label>
+                      ))}
+                    </div>
 
                     <p className="mt-3 text-xs leading-relaxed text-sky-800">
-                      출발일을 지정하면 좌석 마감 시 자동으로 숨겨지고,
+                      선택한 출발일 중 판매 가능한 날짜가 하나라도 있으면 노출되고, 모두 마감되면 숨겨집니다.
                       취소 등으로 좌석이 복구되면 다시 노출되도록 설정합니다.
                       판매 종료일과 수동 비공개 설정이 우선 적용됩니다.
                     </p>
