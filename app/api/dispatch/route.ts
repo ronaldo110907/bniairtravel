@@ -171,16 +171,12 @@ export async function GET(request: Request) {
       return reservationId && includedReservationIds.has(String(reservationId));
     });
 
-    const people = reservations
-      .flatMap((reservation) =>
-        (reservation.people || []).map((person: any) => ({
-          ...person,
-          reservationPhone: reservation.phone,
-        })),
-      )
-      .sort(
-        (a: any, b: any) => (a.sort_order ?? 9999) - (b.sort_order ?? 9999),
-      );
+    // 명단 순번은 예약마다 1부터 시작하므로 팀 안에서만 정렬한다.
+    const people = reservations.flatMap((reservation) =>
+      [...(reservation.people ?? [])].sort(
+        (a, b) => (a.sort_order ?? 9999) - (b.sort_order ?? 9999),
+      ),
+    );
 
     const rows = people.map((person: any, index: number) => {
       const passportName = (person.passport_name ?? "").trim();
