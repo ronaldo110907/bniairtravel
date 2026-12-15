@@ -26,6 +26,22 @@ function fixture() {
 }
 function value(plan,row,col){const r=plan.requests.find(r=>r.updateCells?.range.startRowIndex===row&&r.updateCells.range.startColumnIndex===col);return r?.updateCells.rows[0].values.map(c=>Object.values(c.userEnteredValue)[0]);}
 const res=(id,count,status='확정',actual=0)=>({departure_id:id,people_count:count,status,reservation_people:Array.from({length:actual},(_,i)=>({id:String(i)}))});
+test('new shared specials add one pair per course, map sparse prices and count only active seats once',()=>{
+ const s=migrate(fixture()).preview;
+ const extra=['20','27'].map(day=>({id:day,departure_date:'2026-12-'+day,course:'4박6일',variant:'하문 12월 특가',price:899000,seat:28}));
+ const d=[...departures,...extra];
+ const p=build(d,[res('20',4),res('27',3,'취소')],s);
+ assert.equal(p.requests.filter(r=>r.insertDimension).length,1);
+ assert.deepEqual(value(p,27,2).slice(0,5),['','',4,0,'']);
+ assert.deepEqual(value(p,28,2).slice(0,5),['','',899000,899000,'']);
+ assert.equal(value(p,19,2)[2],'=SUM(E22,E24,E26,E28)');
+ assert.equal(value(p,18,2)[2],28);
+ assert.equal(p.seatUsage.total,4);
+ s.data[0].rowData.splice(27,0,{values:[{},str(extra[0].variant)]},{values:[{},str('↳ 1인 상품가')]});
+ assert.ok(!build(d,[],s).requests.some(r=>r.insertDimension));
+ const both=build([...d,{...extra[0],id:'new',course:'3박5일',departure_date:'2026-12-17'}],[],s);
+ assert.equal(value(both,21,2)[2],'=SUM(E24,E26,E28,E30)');
+});
 test('old and new layouts preserve seat totals; guides occupy seats and cancellation does not',()=>{
  const sheet=fixture();const revised=migrate(sheet).preview;
  const r=[res(departures[0].id,14,'확정',15),res(departures[1].id,14,'대기'),res(departures[0].id,99,'취소')];

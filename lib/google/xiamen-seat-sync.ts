@@ -17,7 +17,6 @@ export const XIAMEN_BLOCKS = [
     "2027-02-14", "2027-02-21", "2027-02-28", "2027-03-07", "2027-03-14", "2027-03-21",
   ], variants: [{ name: "고품격관지산", label: "고품격관지산" }, { name: "고품격무이산", label: "고품격무이산" }, { name: "하문골프72H", label: "골프" }] },
 ] as const;
-const XIAMEN_VARIANTS = ["하문실속", ...XIAMEN_BLOCKS.flatMap(b => b.variants.map(v => v.name))];
 type Departure = { id: string; departure_date: string; course?: string | null; seat: number | null; variant: string | null; price: number | null };
 type Reservation = { departure_id: string | null; name?: string | null; people_count: number | null; status: string | null; reservation_people?: { id: string }[] | null };
 const text = (cell?: sheets_v4.Schema$CellData) => cell?.userEnteredValue?.stringValue?.trim() ?? "";
@@ -51,15 +50,22 @@ export function resolveXiamenLayout(sheet: sheets_v4.Schema$Sheet) {
     const dates = Array.from({length: totalColumn - 2}, (_, i) => dateValue(rows[header].values?.[i + 2]));
     const populated = dates.filter(Boolean);
     if (new Set(populated).size !== populated.length || populated.some(d => !(block.dates as readonly string[]).includes(d))) throw new Error(`${block.course} 시트 출발일이 등록 일정과 다릅니다.`);
-    const variants = block.variants.map(v => {
+    const variants = block.variants.map((v: { name: string; label: string }) => {
       const row = find(v.label);
       return { ...v, row, priceRow: text(rows[row + 1]?.values?.[1]) === PRICE_LABEL ? row + 1 : null };
     });
+    const last = variants.at(-1)!;
+    for (let row = (last.priceRow ?? last.row) + 1; row + 1 < end; row += 2) {
+      const label = text(rows[row]?.values?.[1]);
+      if (!label || text(rows[row + 1]?.values?.[1]) !== PRICE_LABEL) break;
+      if (variants.some(v => v.label === label || v.name === label)) throw new Error(`상품명 중복: ${label}`);
+      variants.push({ name: label, label, row, priceRow: row + 1 });
+    }
     return { ...block, header, dates, variants, seatRow: find("보유좌석"), bookedRow: find("통합 모객석"), remainingRow: find("통합 잔여석"), totalColumn };
   });
   const priceCount = blocks.flatMap(b => b.variants).filter(v => v.priceRow !== null).length;
   const allPriceLabels = rows.filter(r => text(r.values?.[1]) === PRICE_LABEL).length;
-  if ((priceCount !== 0 && priceCount !== 5) || allPriceLabels !== priceCount) throw new Error("상품가 행이 일부만 있거나 위치가 다릅니다. 시트 구성을 확인해 주세요.");
+  if ((priceCount !== 0 && priceCount !== blocks.flatMap(b => b.variants).length) || allPriceLabels !== priceCount) throw new Error("상품가 행이 일부만 있거나 위치가 다릅니다. 시트 구성을 확인해 주세요.");
   return blocks;
 }
 
@@ -67,7 +73,7 @@ export function resolveXiamenLayout(sheet: sheets_v4.Schema$Sheet) {
 export function buildXiamenSyncRequests(departures: Departure[], reservations: Reservation[], sheet: sheets_v4.Schema$Sheet) {
   const sheetId = sheet.properties?.sheetId;
   if (sheetId === undefined || sheetId === null) throw new Error("좌석현황 탭을 찾을 수 없습니다.");
-  const blocks = resolveXiamenLayout(sheet);
+  const original = resolveXiamenLayout(sheet);
   if (!departures.length) throw new Error("하문 출발일 데이터가 없습니다.");
   const byKey = new Map<string, Departure>();
   for (const d of departures) {
@@ -86,6 +92,28 @@ export function buildXiamenSyncRequests(departures: Departure[], reservations: R
     range: { sheetId, startRowIndex: row, endRowIndex: row + 1, startColumnIndex: col, endColumnIndex: col + values.length },
     rows: [{ values: values.map(value => ({ userEnteredValue: typeof value === "number" ? { numberValue: value } : value.startsWith("=") ? { formulaValue: value } : { stringValue: value } })) }], fields: "userEnteredValue",
   } });
+  // Insert inside the merged course label, copying the last pair back into
+  // its original position. Sheets moves the footer and other blocks intact.
+  const rows = [...sheet.data![0].rowData!];
+  for (const block of [...original].reverse()) {
+    const names = new Set(departures.filter(d => d.course === block.course).map(d => d.variant));
+    const last = block.variants.at(-1)!;
+    let row = last.row;
+    for (const name of names) {
+      if (name === "하문실속" || block.variants.some(v => v.name === name)) continue;
+      if (!name || name.trim() !== name || name.startsWith("=") || last.priceRow === null ||
+          [PRICE_LABEL, "출발일", "통합 모객석", "통합 잔여석", "보유좌석", ...block.variants.map(v => v.label)].includes(name))
+        throw new Error(`${block.course} 추가 상품명과 상품가 행을 확인해 주세요.`);
+      const pair = { sheetId, startColumnIndex: 1, endColumnIndex: 20 };
+      requests.push({ insertDimension: { range: { sheetId, dimension: "ROWS", startIndex: row, endIndex: row + 2 } } },
+        { copyPaste: { source: { ...pair, startRowIndex: row + 2, endRowIndex: row + 4 },
+          destination: { ...pair, startRowIndex: row, endRowIndex: row + 2 }, pasteType: "PASTE_NORMAL" } });
+      row += 2;
+      write(row, 1, [name]);
+      rows.splice(row, 0, { values: [{}, { userEnteredValue: { stringValue: name } }] }, rows[row - 1]);
+    }
+  }
+  const blocks = resolveXiamenLayout({ data: [{ rowData: rows }] });
   const totals: number[] = [];
   const warnings: string[] = [];
   const periodRow = sheet.data?.[0]?.rowData?.[1];
@@ -96,7 +124,7 @@ export function buildXiamenSyncRequests(departures: Departure[], reservations: R
     if (/^\d{4}년.*?~.*?일\s*\//.test(period)) write(1, 2, [period.replace(/^.*?\//, `${display(dates[0])} ~ ${display(dates.at(-1)!)} /`)]);
   }
   for (const b of blocks) {
-    const active = new Set(departures.filter(d => b.variants.some(v => v.name === d.variant) || (b.course === "3박5일" && d.variant === "하문실속")).map(d => d.departure_date));
+    const active = new Set(departures.filter(d => (!d.course || d.course === b.course) && (b.variants.some(v => v.name === d.variant) || (b.course === "3박5일" && d.variant === "하문실속"))).map(d => d.departure_date));
     if ([...active].some(date => !(XIAMEN_BLOCKS.find(block => block.course === b.course)!.dates as readonly string[]).includes(date))) throw new Error(`${b.course} 지원 범위 밖의 출발일입니다.`);
     const endRowIndex = Math.max(...b.variants.map(v => v.priceRow ?? v.row)) + 1;
     const removed = b.dates.flatMap((date, index) => active.has(date) ? [] : [index + 2]).reverse();
@@ -153,7 +181,7 @@ export function buildXiamenSyncRequests(departures: Departure[], reservations: R
     totals.push(booked);
   }
   // Google omits zero sheetId in responses. Normalise it so rules do not accumulate on every sync.
-  const soldOutRule = (rule: sheets_v4.Schema$ConditionalFormatRule) => blocks.some(b => {
+  const soldOutRule = (rule: sheets_v4.Schema$ConditionalFormatRule) => original.some(b => {
     const cell = `C${b.remainingRow + 1}`;
     const formula = rule.booleanRule?.condition?.values?.[0]?.userEnteredValue?.replace(/\s/g, "").toUpperCase();
     return formula === `=AND(ISNUMBER(${cell}),${cell}=0)` && rule.ranges?.length === 1 && rule.ranges.every(r => (r.sheetId ?? sheetId) === sheetId && r.startRowIndex === b.remainingRow && r.endRowIndex === b.remainingRow + 1 && r.startColumnIndex === 2);
@@ -170,8 +198,9 @@ export function buildXiamenSyncRequests(departures: Departure[], reservations: R
 }
 
 export async function syncXiamenSeats(supabase: SupabaseClient) {
-  const { data, error } = await supabase.from("departures").select("id,departure_date,course,seat,variant,price")
-    .gte("departure_date", "2026-12-03").lte("departure_date", "2027-03-25").in("variant", XIAMEN_VARIANTS);
+  const { data, error } = await supabase.from("departures").select("id,departure_date,course,seat,variant,price,products!inner(slug)")
+    .eq("products.slug", "xiamen").in("course", XIAMEN_BLOCKS.map(b => b.course))
+    .gte("departure_date", "2026-12-03").lte("departure_date", "2027-03-25").order("departure_date").order("variant");
   if (error) throw new Error(`하문 출발일 조회 실패: ${error.message}`);
   const departures = (data ?? []) as Departure[];
   if (!departures.length) throw new Error("하문 출발일 데이터가 없습니다.");
@@ -184,7 +213,7 @@ export async function syncXiamenSeats(supabase: SupabaseClient) {
     if ((result.data?.length ?? 0) < 500) break;
   }
   const { sheets, spreadsheetId } = getGoogleSheetsClient();
-  const info = await sheets.spreadsheets.get({ spreadsheetId, ranges: [`'${SHEET_NAME}'!A1:T80`], includeGridData: true,
+  const info = await sheets.spreadsheets.get({ spreadsheetId, ranges: [`'${SHEET_NAME}'!A:T`], includeGridData: true,
     fields: "sheets(properties(sheetId,title),conditionalFormats,data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue))))" });
   const sheet = info.data.sheets?.find(s => s.properties?.title === SHEET_NAME);
   if (!sheet) throw new Error("구글시트 좌석현황 탭을 찾을 수 없습니다.");
