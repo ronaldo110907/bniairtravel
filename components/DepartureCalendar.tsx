@@ -21,14 +21,32 @@ type Props = {
   initialDepartures?: Departure[];
 };
 
+const koreanDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
+
 export default function DepartureCalendar({ productId, productName, initialDepartures }: Props) {
+  const [today, setToday] = useState(() => koreanDate.format(new Date()));
+  useEffect(() => {
+    let timer: number;
+    function refreshDate() {
+      window.clearTimeout(timer);
+      const now = new Date();
+      const date = koreanDate.format(now);
+      setToday(date);
+      const midnight = Date.parse(date + "T00:00:00+09:00") + 86_400_000;
+      timer = window.setTimeout(refreshDate, midnight - now.getTime());
+    }
+    refreshDate();
+    document.addEventListener("visibilitychange", refreshDate);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refreshDate);
+    };
+  }, []);
   const [departures, setDepartures] = useState<Departure[]>(initialDepartures ?? []);
   const [reservations, setReservations] = useState<any[]>([]);
   const [people, setPeople] = useState<any[]>([]);
   const monthOptions = useMemo(() => {
-    const now = new Date();
-
-    const currentYearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const currentYearMonth = today.slice(0, 7);
 
     const list = [
       ...new Set(
@@ -39,9 +57,10 @@ export default function DepartureCalendar({ productId, productName, initialDepar
     ].sort();
 
     return list.length ? list : [currentYearMonth];
-  }, [departures]);
+  }, [departures, today]);
 
-  const [monthIndex, setMonthIndex] = useState(0);
+  const [chosenMonth, setChosenMonth] = useState("");
+  const monthIndex = Math.max(0, monthOptions.indexOf(chosenMonth));
 
   useEffect(() => {
     async function loadDepartures() {
@@ -175,10 +194,10 @@ export default function DepartureCalendar({ productId, productName, initialDepar
     const nextYearMonth = monthOptions[nextIndex];
 
     const firstDeparture =
-      departures.find((item) => item.date.slice(0, 7) === nextYearMonth) ??
+      departures.find((item) => item.date.startsWith(nextYearMonth) && item.date >= today) ??
       null;
 
-    setMonthIndex(nextIndex);
+    setChosenMonth(nextYearMonth);
     setSelected(firstDeparture);
   };
 
@@ -273,6 +292,7 @@ export default function DepartureCalendar({ productId, productName, initialDepar
 
                   <div className="space-y-1">
                     {dayDepartures.map((departure) => {
+                      const completed = departure.date < today;
                       const isClosed = departure.status === "closed";
                       const isHot = departure.is_special;
                       const isSelected = selected?.id === departure.id;
@@ -281,17 +301,19 @@ export default function DepartureCalendar({ productId, productName, initialDepar
                         <button
                           key={departure.id}
                           type="button"
-                          onClick={() => !isClosed && setSelected(departure)}
-                          disabled={isClosed}
+                          onClick={() => setSelected(departure)}
+                          disabled={completed || isClosed}
                           className={[
                             "relative w-full rounded-xl border px-1.5 py-1.5 text-center transition-all md:px-2 md:py-2",
-                            isSelected
+                            completed
+                              ? "cursor-default border-slate-200 bg-slate-100"
+                              : isSelected
                               ? "border-[#C8A15A] bg-[#FFF8ED] shadow-sm ring-1 ring-[#C8A15A]/30"
                               : "border-[#EEE7DD] bg-[#FAF8F4] hover:border-[#C8A15A] hover:bg-[#FFF8ED]",
-                            isClosed ? "cursor-not-allowed opacity-50" : "",
+                            !completed && isClosed ? "cursor-not-allowed opacity-50" : "",
                           ].join(" ")}
                         >
-                          <div className="truncate text-[9px] font-bold text-[#A37A33] sm:text-[10px] md:text-xs">
+                          <div className={`truncate text-[9px] font-bold sm:text-[10px] md:text-xs ${completed ? "text-slate-500" : "text-[#A37A33]"}`}>
                             {departure.variant || departure.course}
                           </div>
 
@@ -300,13 +322,17 @@ export default function DepartureCalendar({ productId, productName, initialDepar
                           </div>
 
                           <div className="mt-1 flex items-center justify-center gap-1">
-                            {isHot && (
+                            {!completed && isHot && (
                               <span className="text-[8px] font-bold text-red-500 md:text-[9px]">
                                 🔥 특가
                               </span>
                             )}
 
-                            {isClosed ? (
+                            {completed ? (
+                              <span className="break-keep text-[9px] font-bold text-slate-600 md:text-[10px]">
+                                출발 완료
+                              </span>
+                            ) : isClosed ? (
                               <span className="text-[8px] font-bold text-black/40 md:text-[9px]">
                                 마감
                               </span>
@@ -336,11 +362,12 @@ export default function DepartureCalendar({ productId, productName, initialDepar
             <span>● 예약가능</span>
             <span className="text-red-500">● 긴급특가</span>
             <span className="text-black/35">● 예약마감</span>
+            <span className="text-slate-600">● 출발 완료</span>
           </div>
         </div>
       </section>
 
-      <SelectedInfo departure={selected} productName={productName} />
+      <SelectedInfo departure={selected && selected.date >= today ? selected : null} productName={productName} />
     </div>
   );
 }
