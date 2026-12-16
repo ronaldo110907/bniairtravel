@@ -22,16 +22,72 @@ import { supabase } from "@/lib/supabase";
 import { baekdu2027Courses, baekdu2027Document, baekdu2027Notice, flightInfo, mealBaseUrl, mealImages, includes, excludes, shopping } from "@/data/baekdu-2027";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "2027 백두산 | BNI AIR TRAVEL", description: "청주 출발 이스타항공 · 백두산 3박4일, 4박5일 서파·북파 / 남파·서파·북파. 2027년 6월 1일 ~ 10월 25일 운항, 상품가 미정." };
+export const metadata: Metadata = {
+  title: "2027 청주공항 출발 백두산 직항 전세기 여행 | BNI AIR TRAVEL",
 
+  description:
+    "2027년 6월 1일부터 10월 25일까지 청주공항 출발 이스타항공 백두산 전세기 여행. 연길 직항, 3박4일·4박5일, 북파·서파·남파 3가지 코스의 상세 일정과 출발일별 좌석현황을 확인하세요.",
+
+  alternates: {
+    canonical: "https://www.cjjbni.com/baekdu-2027",
+  },
+
+  openGraph: {
+    title: "2027 청주공항 출발 백두산 직항 여행",
+    description:
+      "이스타항공 전세기 · 연길 직항 · 3박4일·4박5일 · 북파·서파·남파 3가지 코스",
+    url: "https://www.cjjbni.com/baekdu-2027",
+    siteName: "BNI AIR TRAVEL",
+    locale: "ko_KR",
+    type: "website",
+    images: [
+      {
+        url: "/images/baekdu/cover.jpg",
+        alt: "청주공항 출발 백두산 여행",
+      },
+    ],
+  },
+};
+
+const travelSchema = {
+  "@context": "https://schema.org",
+  "@type": "TouristTrip",
+  name: "2027 청주공항 출발 백두산 직항 전세기 여행",
+  description:
+    "이스타항공 연길 직항 전세기를 이용하는 백두산 여행. 2027년 6월 1일부터 10월 25일까지 운항하며, 3박4일 및 4박5일 북파·서파·남파 3가지 코스를 운영합니다.",
+  url: "https://www.cjjbni.com/baekdu-2027",
+  image: "https://www.cjjbni.com/images/baekdu/cover.jpg",
+  touristType: "패키지 해외여행",
+  provider: {
+    "@type": "TravelAgency",
+    name: "BNI AIR TRAVEL",
+    url: "https://www.cjjbni.com",
+  },
+  itinerary: {
+    "@type": "Place",
+    name: "중국 백두산",
+  },
+  tripOrigin: {
+    "@type": "Airport",
+    name: "청주국제공항",
+    iataCode: "CJJ",
+  },
+};
 export default async function Baekdu2027Page() {
   const { data: galleryProduct } = await supabase.from("products").select("id,title").eq("slug", "baekdu").single();
   const { data: product } = await supabase.from("products").select("*").eq("slug", "baekdu-2027").eq("is_visible", true).single();
   if (!product) notFound();
   return <>
     <main className="bg-[#f7f3ec] pb-24 text-slate-900 lg:pb-0">
-      <BaekduSeasonLinks year={2027} />
-      <ProductHero product={product} />
+      <script
+  type="application/ld+json"
+  dangerouslySetInnerHTML={{
+    __html: JSON.stringify(travelSchema),
+  }}
+/>
+
+<BaekduSeasonLinks year={2027} />
+<ProductHero product={product} />
       <StickyBookingBar
   product="백두산 2027"
   departure="청주공항"

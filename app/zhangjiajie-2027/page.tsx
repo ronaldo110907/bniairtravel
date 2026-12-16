@@ -1,4 +1,5 @@
 import CTASection from "@/components/CTASection";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ZhangjiajieSeasonLinks from "@/components/ZhangjiajieSeasonLinks";
 import { getZhangjiajiePublicDepartures } from "@/lib/zhangjiajie-public-departures";
@@ -37,6 +38,57 @@ import ItineraryEmailButton from "@/components/ItineraryEmailButton";
 import { supabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "2027 청주공항 출발 장가계 직항 3박4일·4박5일",
+
+  description:
+    "2027년 3월 2일부터 6월 27일까지 청주공항 출발 이스타항공 장가계 직항 전세기 여행. 3박4일·4박5일 상세 일정, 출발일별 상품가격, 잔여석 및 얼리버드 특가를 확인하세요.",
+
+  alternates: {
+    canonical: "https://www.cjjbni.com/zhangjiajie-2027",
+  },
+
+  openGraph: {
+    title: "2027 청주공항 출발 장가계 직항 여행",
+    description:
+      "이스타항공 전세기 · 3박4일·4박5일 · 2027년 3월~6월 출발 · 얼리버드 특가 안내",
+    url: "https://www.cjjbni.com/zhangjiajie-2027",
+    siteName: "BNI AIR TRAVEL",
+    locale: "ko_KR",
+    type: "website",
+    images: [
+      {
+        url: "/images/zhangjiajie/cover.jpg",
+        alt: "청주공항 출발 장가계 여행",
+      },
+    ],
+  },
+};
+
+const travelSchema = {
+  "@context": "https://schema.org",
+  "@type": "TouristTrip",
+  name: "2027 청주공항 출발 장가계 직항 전세기 여행",
+  description:
+    "이스타항공 전세기를 이용하는 청주공항 출발 장가계 3박4일 및 4박5일 여행상품. 2027년 3월 2일부터 6월 27일까지 운항.",
+  url: "https://www.cjjbni.com/zhangjiajie-2027",
+  image: "https://www.cjjbni.com/images/zhangjiajie/cover.jpg",
+  touristType: "패키지 해외여행",
+  provider: {
+    "@type": "TravelAgency",
+    name: "BNI AIR TRAVEL",
+    url: "https://www.cjjbni.com",
+  },
+  itinerary: {
+    "@type": "Place",
+    name: "중국 장가계",
+  },
+  tripOrigin: {
+    "@type": "Airport",
+    name: "청주국제공항",
+    iataCode: "CJJ",
+  },
+};
 
 export default async function ZhangjiajiePage() {
   const { data: product } = await supabase
@@ -49,8 +101,15 @@ export default async function ZhangjiajiePage() {
   const departures = await getZhangjiajiePublicDepartures(product.id);
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#f7f3ec] pb-24 text-[#1f1f1f] lg:pb-0">
-      <ZhangjiajieSeasonLinks year={2027} />
-      <ProductHero product={product} />
+      <script
+  type="application/ld+json"
+  dangerouslySetInnerHTML={{
+    __html: JSON.stringify(travelSchema),
+  }}
+/>
+
+<ZhangjiajieSeasonLinks year={2027} />
+<ProductHero product={product} />
 
       <SectionReveal className="relative z-20 mx-auto -mt-16 max-w-5xl px-6">
         <div className="overflow-hidden rounded-[36px] bg-white p-5 shadow-2xl">
