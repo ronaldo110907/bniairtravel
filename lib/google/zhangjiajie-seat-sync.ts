@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { sheets_v4 } from "googleapis";
 import { getGoogleSheetsClient } from "./sheets";
+import { withPastDepartures } from "./past-departures";
 
 export const ZHANGJIAJIE_SHEET_ID = "1eaDSwD9IxjuOQkqQxc-Ow2XgUrFcxcDMyy0HfC1wrJo";
 export const ZHANGJIAJIE_ADMIN_SHEET_ID = "115Abpy3JTKeLC3Netda5ZkmYqNmjiPvi5NleNTe5QDY";
@@ -289,7 +290,7 @@ export async function syncZhangjiajieSeats(supabase: SupabaseClient) {
   });
   const sheet = result.data.sheets?.find(s => s.properties?.title === TAB);
   if (!sheet) throw new Error("좌석현황 시트를 찾을 수 없습니다.");
-  const { requests, ...summary } = buildZhangjiajieSyncRequests(departures, reservations, sheet);
+  const { requests, ...summary } = withPastDepartures(sheet, s => buildZhangjiajieSyncRequests(departures, reservations, s), 10);
   await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests } });
   // Separate destination and request plan: private J cells never enter the public plan.
   try {
@@ -299,7 +300,7 @@ export async function syncZhangjiajieSeats(supabase: SupabaseClient) {
     });
     const adminSheet = adminResult.data.sheets?.find(s => s.properties?.title === TAB);
     if (!adminSheet) throw new Error("관리자 좌석현황 탭을 찾을 수 없습니다.");
-    const adminPlan = buildZhangjiajieAdminSyncRequests(departures, reservations, adminSheet);
+    const adminPlan = withPastDepartures(adminSheet, s => buildZhangjiajieAdminSyncRequests(departures, reservations, s), 10);
     await sheets.spreadsheets.batchUpdate({ spreadsheetId: ZHANGJIAJIE_ADMIN_SHEET_ID, requestBody: { requests: adminPlan.requests } });
   } catch {
     throw new Error("거래처용은 동기화 완료됐지만 관리자용 동기화에 실패했습니다. 관리자 시트의 연동 계정 권한과 좌석현황 탭을 확인해 주세요.");

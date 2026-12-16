@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { sheets_v4 } from "googleapis";
 import { getGoogleSheetsClient } from "./sheets";
+import { withPastDepartures } from "./past-departures";
 import {
   buildBaekduAdminSyncRequests,
   BAEKDU_ADMIN_SHEET_ID,
@@ -524,6 +525,11 @@ export function buildBaekduSyncRequests(
 
   return {
     requests,
+    dateBlocks: BLOCKS.map((block, i) => ({
+      header: block.header - 1,
+      endRow: block.variants.at(-1)!.priceRow,
+      endColumn: datesByBlock[i].length + 2,
+    })),
     warnings,
     seatUsage: {
       threeNight: totals[0],
@@ -605,11 +611,7 @@ export async function syncBaekduSeats(
     throw new Error("백두산 거래처용 시트가 없습니다.");
   }
 
-  const plan = buildBaekduSyncRequests(
-    departures,
-    reservations,
-    sheet
-  );
+  const plan = withPastDepartures(sheet, s => buildBaekduSyncRequests(departures, reservations, s));
 
   // 관리자용 시트도 실제 쓰기 전에 검증
   const adminInfo = await sheets.spreadsheets.get({
@@ -638,11 +640,7 @@ export async function syncBaekduSeats(
     throw new Error("백두산 관리자용 시트를 먼저 초기화해 주세요.");
   }
 
-  const adminPlan = buildBaekduAdminSyncRequests(
-    departures,
-    reservations,
-    admin
-  );
+  const adminPlan = withPastDepartures(admin, s => buildBaekduAdminSyncRequests(departures, reservations, s), 11);
 
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId,

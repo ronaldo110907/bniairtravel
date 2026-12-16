@@ -14,6 +14,28 @@ function load(file) {
 const {XIAMEN_BLOCKS, buildXiamenSyncRequests: build, resolveXiamenLayout} = load('lib/google/xiamen-seat-sync.ts');
 const {buildXiamenPriceLayout: migrate} = load('lib/google/xiamen-price-layout.ts');
 const str = v => ({userEnteredValue:{stringValue:v}});
+const {withPastDepartures} = load('lib/google/past-departures.ts');
+test('past dates override sold-out formatting and include new specials without covering totals',()=>{
+ const sheet=migrate(fixture()).preview;
+ const extra={id:'special',departure_date:'2026-12-20',course:'4박6일',variant:'하문 특가',price:899000,seat:28};
+ const plan=()=>withPastDepartures(sheet,s=>build([...departures,extra],[],s));
+ const rules=plan().requests.slice(-2).map(r=>r.addConditionalFormatRule);
+ assert.deepEqual(rules.map(r=>r.index),[0,0]);
+ assert.match(rules[0].rule.booleanRule.condition.values[0].userEnteredValue,/C\$4<TODAY\(\)/);
+ assert.equal(rules[1].rule.ranges[0].endRowIndex,29);
+ assert.equal(rules[1].rule.ranges[0].endColumnIndex,XIAMEN_BLOCKS[1].dates.length+2);
+ sheet.conditionalFormats=rules.map(r=>r.rule);
+ assert.deepEqual(plan().requests.slice(0,2).map(r=>r.deleteConditionalFormatRule.index),[1,0]);
+});
+test('vertical sheets include future rows and memo columns',()=>{
+ for(const width of [10,11]){
+   const header={values:[{},str(width===10?'날짜':'출발일')]};
+   const sheet={properties:{sheetId:0},data:[{rowData:[{},{},header]}]};
+   const {rule}=withPastDepartures(sheet,()=>({requests:[]}),width).requests[0].addConditionalFormatRule;
+   assert.deepEqual(rule.ranges[0],{sheetId:0,startRowIndex:3,startColumnIndex:0,endColumnIndex:width});
+   assert.match(rule.booleanRule.condition.values[0].userEnteredValue,/\$B4<TODAY\(\)/);
+ }
+});
 const departures = XIAMEN_BLOCKS.flatMap(b => b.dates.flatMap(date => b.variants.map((v,i) => ({id:date+v.name, departure_date:date, variant:v.name, seat:28, price:1299000+i*100000}))));
 function fixture() {
   const rows=Array.from({length:26},()=>({values:[]}));

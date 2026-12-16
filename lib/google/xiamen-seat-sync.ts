@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { sheets_v4 } from "googleapis";
 import { getGoogleSheetsClient } from "./sheets";
+import { withPastDepartures } from "./past-departures";
 import { buildXiamenAdminSyncRequests, XIAMEN_ADMIN_SHEET_ID } from "./xiamen-admin-sync";
 
 const SHEET_NAME = "좌석현황";
@@ -194,7 +195,10 @@ export function buildXiamenSyncRequests(departures: Departure[], reservations: R
     const cell = `C${b.remainingRow + 1}`;
     requests.push({ addConditionalFormatRule: { index: 0, rule: { ranges: [range], booleanRule: { condition: { type: "CUSTOM_FORMULA", values: [{ userEnteredValue: `=AND(ISNUMBER(${cell}),${cell}=0)` }] }, format: { backgroundColor: { red: .85, green: .1, blue: .1 }, textFormat: { foregroundColor: { red: 1, green: 1, blue: 1 } } } } } } });
   }
-  return { requests, warnings, seatUsage: { threeNight: totals[0], fourNight: totals[1], total: totals[0] + totals[1] }, priceRowCount: blocks.flatMap(b => b.variants).filter(v => v.priceRow !== null).length };
+  const dateBlocks = blocks.map(b => ({
+    header: b.header, endRow: Math.max(...b.variants.map(v => v.priceRow ?? v.row)) + 1, endColumn: b.totalColumn,
+  }));
+  return { requests, dateBlocks, warnings, seatUsage: { threeNight: totals[0], fourNight: totals[1], total: totals[0] + totals[1] }, priceRowCount: blocks.flatMap(b => b.variants).filter(v => v.priceRow !== null).length };
 }
 
 export async function syncXiamenSeats(supabase: SupabaseClient) {
@@ -217,7 +221,7 @@ export async function syncXiamenSeats(supabase: SupabaseClient) {
     fields: "sheets(properties(sheetId,title),conditionalFormats,data(startRow,startColumn,rowData(values(userEnteredValue,effectiveValue))))" });
   const sheet = info.data.sheets?.find(s => s.properties?.title === SHEET_NAME);
   if (!sheet) throw new Error("구글시트 좌석현황 탭을 찾을 수 없습니다.");
-  const plan = buildXiamenSyncRequests(departures, reservations, sheet);
+  const plan = withPastDepartures(sheet, s => buildXiamenSyncRequests(departures, reservations, s));
   await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: plan.requests } });
   let adminFailure = "관리자 시트의 연동 계정 권한과 좌석현황 탭을 확인해 주세요.";
   try {
@@ -226,7 +230,7 @@ export async function syncXiamenSeats(supabase: SupabaseClient) {
     if (!admin) throw new Error("관리자 좌석현황 탭이 없습니다.");
     let adminPlan;
     try {
-      adminPlan = buildXiamenAdminSyncRequests(departures, reservations, admin);
+      adminPlan = withPastDepartures(admin, s => buildXiamenAdminSyncRequests(departures, reservations, s), 11);
     } catch (error) {
       adminFailure = error instanceof Error ? error.message : "관리자 시트 구성을 확인해 주세요.";
       throw error;
