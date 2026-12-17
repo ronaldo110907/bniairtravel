@@ -34,8 +34,6 @@ const BLOCKS = [
   {
     course: "3박4일",
     pattern: "3N4D",
-    weekday: "토요일",
-    day: 6,
     header: 4,
     seatRow: 7,
     bookedRow: 8,
@@ -47,8 +45,6 @@ const BLOCKS = [
     {
     course: "4박5일",
     pattern: "4N5D",
-    weekday: "화요일",
-    day: 2,
     header: 13,
     seatRow: 16,
     bookedRow: 17,
@@ -144,13 +140,9 @@ export function buildBaekduSyncRequests(
       );
     }
 
-    if (
-      new Date(d.departure_date + "T00:00:00Z")
-        .getUTCDay() !== block.day
-    ) {
-      throw new Error(
-        `${d.departure_date} 출발 요일을 확인해 주세요.`
-      );
+    const date = new Date(d.departure_date + "T00:00:00Z");
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== d.departure_date) {
+      throw new Error(`${d.departure_date} 출발 날짜를 확인해 주세요.`);
     }
 
     const key =
@@ -203,6 +195,37 @@ export function buildBaekduSyncRequests(
       },
     });
   }
+
+  const allDates = datesByBlock.flat().sort();
+  const day = (date: string) => new Date(date + "T00:00:00Z").getUTCDay();
+  const weekday = (n: number) => "일월화수목금토"[n] + "요일";
+  const days = [...new Set(allDates.map(day))].sort().map(weekday);
+  const label = (date: string) => date.replace("-", "년 ").replace("-", "월 ") + "일";
+  if (text(2, 2).includes("출발")) {
+    requests.push({ updateCells: {
+      start: { sheetId, rowIndex: 1, columnIndex: 2 },
+      rows: [{ values: [{ userEnteredValue: {
+        stringValue: `${label(allDates[0])} ~ ${label(allDates[allDates.length - 1])} / ${days.join("·")} 출발 (날짜별 확인)`,
+      } }] }],
+      fields: "userEnteredValue",
+    } });
+  }
+  // The template's footer used fixed columns, which become individual dates as the schedule grows.
+  const footerColumn = rows[22]?.values?.findIndex(cell =>
+    /^=SUM\([A-Z]+8[+,][A-Z]+17\)$/i.test(cell?.userEnteredValue?.formulaValue ?? "")
+  ) ?? -1;
+  if (footerColumn >= 0) {
+    const refs = BLOCKS.map((b, i) => column(datesByBlock[i].length + 2) + b.bookedRow);
+    requests.push({ updateCells: {
+      start: { sheetId, rowIndex: 22, columnIndex: footerColumn },
+      rows: [{ values: [{ userEnteredValue: { formulaValue: `=SUM(${refs.join(",")})` } }] }],
+      fields: "userEnteredValue",
+    } });
+  }
+  requests.push({ updateDimensionProperties: {
+    range: { sheetId, dimension: "COLUMNS", startIndex: 2, endIndex: Math.max(...datesByBlock.map(d => d.length)) + 3 },
+    properties: { pixelSize: 76 }, fields: "pixelSize",
+  } });
 
   function write(
     row: number,
@@ -310,7 +333,7 @@ export function buildBaekduSyncRequests(
     );
 
     write(block.header + 1, dates.map(() => block.pattern));
-    write(block.header + 2, dates.map(() => block.weekday));
+    write(block.header + 2, dates.map(date => weekday(day(date))));
 
     const seats = dates.map((date) => {
       const values = [...new Set(
