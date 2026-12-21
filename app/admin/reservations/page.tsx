@@ -350,7 +350,7 @@ const [paymentStatusError, setPaymentStatusError] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
-  const [productFilter, setProductFilter] = useState("전체");
+  const [selectedProductFilter, setProductFilter] = useState("전체");
   const [summaryDepartures, setSummaryDepartures] = useState<SeatDeparture[]>([]);
   const courseByDeparture = useMemo(() => {
     const courses = new Map<string, string>();
@@ -2747,10 +2747,28 @@ function resetFilters() {
   setPage(1);
 }
 
+  // 상품 목록과 예약 검색에 같은 출발일 범위를 적용합니다.
+  const departuresInRange = useMemo(() => {
+    if (!departureFrom && !departureTo) return list;
+    return list.filter((item) => {
+      const date = toDateInputValue(item.departure_date);
+      return (!departureFrom || date >= departureFrom) && (!departureTo || date <= departureTo);
+    });
+  }, [list, departureFrom, departureTo]);
+
+  const productOptions = useMemo(() => Array.from(new Set(
+    departuresInRange.map(item => item.filter_product || item.product).filter(Boolean),
+  )), [departuresInRange]);
+
+  const productFilter = productOptions.includes(selectedProductFilter) ? selectedProductFilter : "전체";
+  useEffect(() => {
+    if (selectedProductFilter !== productFilter) setProductFilter("전체");
+  }, [selectedProductFilter, productFilter]);
+
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
 
-    return list.filter((item) => {
+    return departuresInRange.filter((item) => {
       const searchable = [
         item.name,
         item.phone,
@@ -2765,26 +2783,21 @@ function resetFilters() {
       if (keyword && !searchable.includes(keyword)) return false;
       if (
         productFilter !== "전체" &&
-        ((item as any).filter_product || item.product) !== productFilter
+        (item.filter_product || item.product) !== productFilter
       )
         return false;
 
-      const departureDate = toDateInputValue(item.departure_date);
       const createdDate = toDateInputValue(item.created_at);
 
-      if (departureFrom && departureDate < departureFrom) return false;
-      if (departureTo && departureDate > departureTo) return false;
       if (createdFrom && createdDate < createdFrom) return false;
       if (createdTo && createdDate > createdTo) return false;
 
       return true;
     });
   }, [
-    list,
+    departuresInRange,
     search,
     productFilter,
-    departureFrom,
-    departureTo,
     createdFrom,
     createdTo,
   ]);
@@ -3052,13 +3065,7 @@ function resetFilters() {
               >
                 <option value="전체">전체</option>
 
-                {Array.from(
-                  new Set(
-                    list
-                      .map((item: any) => item.filter_product || item.product)
-                      .filter(Boolean),
-                  ),
-                ).map((product) => (
+                {productOptions.map((product) => (
                   <option key={product} value={product}>
                     {product}
                   </option>
