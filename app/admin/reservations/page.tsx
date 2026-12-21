@@ -98,20 +98,26 @@ type Reservation = {
 const STATUS_OPTIONS = ["대기", "확정", "취소"];
 const PAGE_SIZE = 20;
 
-function formatDate(value?: string | null) {
-  if (!value) return "-";
+function formatDepartureHeading(value: string) {
+  if (value === "미지정") return "출발일 미지정";
+  const weekday = new Date(value + "T00:00:00Z").getUTCDay();
+  return Number.isNaN(weekday) ? value : `${value} (${"일월화수목금토"[weekday]})`;
+}
 
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
+function RemainingSeats({ seats }: { seats: number | null }) {
+  if (seats === null) return <span>잔여 확인 필요</span>;
+  if (seats <= 0) {
+    return (
+      <span className="font-bold text-red-700">
+        {seats === 0 ? "마감" : `초과 ${-seats}석`}
+      </span>
+    );
   }
-
-  return new Intl.DateTimeFormat("ko-KR", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
+  return (
+    <span className={seats <= 3 ? "font-bold text-orange-800" : "text-blue-700"}>
+      잔여 {seats}석
+    </span>
+  );
 }
 
 function formatDateTime(value?: string | null) {
@@ -3146,14 +3152,13 @@ function resetFilters() {
               <thead className="bg-[#f8fafc] text-sm text-gray-600">
                 <tr>
                   <th className="px-4 py-4 text-center">번호</th>
-                  <th className="px-4 py-4 text-left">이름</th>
+                  <th className="min-w-[180px] px-4 py-4 text-left">이름</th>
                   <th className="whitespace-nowrap px-2 py-4 text-center">일정</th>
                   <th className="px-4 py-4 text-center">명단</th>
                   <th className="px-4 py-4 text-left">연락처</th>
                   <th className="px-4 py-4 text-left">상품</th>
-                  <th className="px-4 py-4 text-left">출발일</th>
                   <th className="px-4 py-4 text-left">접수일</th>
-                  <th className="px-4 py-4 text-left">문의내용</th>
+                  <th className="min-w-[220px] px-4 py-4 text-left">문의내용</th>
                   <th className="px-4 py-4 text-left">상태</th>
                   <th className="px-4 py-4 text-center">관리</th>
                 </tr>
@@ -3171,7 +3176,7 @@ function resetFilters() {
     ),
   }}
 >
-                      <td colSpan={11} className="px-4 py-3">
+                      <td colSpan={10} className="px-4 py-3">
                         <button
                           type="button"
                           onClick={() =>
@@ -3187,15 +3192,20 @@ function resetFilters() {
                             <span>
                               {closedDepartureDates.includes(group.date) ? "▶" : "▼"}
                             </span>
-                            <span>
-                              {group.date === "미지정"
-                                ? "출발일 미지정"
-                                : group.date}
-                            </span>
+                            <span>{formatDepartureHeading(group.date)}</span>
                           </div>
 
-                          <div className="text-center text-sm font-semibold text-blue-700">
-                            예약 {group.count}건 · 총좌석 {group.seats.capacity === null ? "확인 필요" : `${group.seats.capacity}석`} · 모객 {group.seats.booked}명 · 잔여 {group.seats.remaining === null ? "확인 필요" : `${group.seats.remaining}석`}{group.totals.separate > 0 && ` · 별도 ${group.totals.separate}명`}
+                          <div className="text-center text-sm font-semibold text-slate-700">
+                            예약 {group.count}건 · 총좌석 {group.seats.capacity === null ? "확인 필요" : `${group.seats.capacity}석`}
+                            {" · "}
+                            <strong className="text-base font-extrabold text-emerald-800">
+                              모객 {group.seats.booked}명
+                            </strong>
+                            {" · "}
+                            <RemainingSeats seats={group.seats.remaining} />
+                            {group.totals.separate > 0 && (
+                              <span className="text-purple-800"> · 별도 {group.totals.separate}명</span>
+                            )}
                             {group.totals.unknown > 0 && ` · 확인 필요 ${group.totals.unknown}명`}
                             {(search.trim() || createdFrom || createdTo) && <span className="block text-xs font-normal">좌석·모객·잔여는 표시된 상품의 해당 출발일 전체 기준</span>}
                           </div>
@@ -3321,27 +3331,11 @@ function resetFilters() {
                             </div>
                           </td>
 
-                          <td className="whitespace-nowrap px-4 py-4">
-                            <span
-                              className="
-    rounded-full
-    bg-blue-50
-    px-3
-    py-1.5
-    text-sm
-    font-bold
-    text-blue-700
-    "
-                            >
-                              {formatDate(item.departure_date)}
-                            </span>
-                          </td>
-
                           <td className="whitespace-nowrap px-4 py-4 text-gray-500">
                             {formatDateTime(item.created_at)}
                           </td>
 
-                          <td className="max-w-[300px] px-4 py-4">
+                          <td className="max-w-[380px] px-4 py-4">
                             <button
                               type="button"
                               onClick={() => void openDetail(item)}
@@ -3399,7 +3393,7 @@ function resetFilters() {
                 {paginated.length === 0 && (
                   <tr>
                     <td
-                      colSpan={11}
+                      colSpan={10}
                       className="px-4 py-16 text-center text-gray-500"
                     >
                       조건에 맞는 예약 내역이 없습니다.
