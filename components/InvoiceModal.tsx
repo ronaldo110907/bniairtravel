@@ -43,7 +43,7 @@ const accounts = [
     label: "전세기계좌",
     name: "신한은행",
     number: "110-499-221610",
-    owner: "비엔아이항공여행",
+    owner: "송선호(비엔아이항공여행)",
   },
   {
     label: "개인계좌",
