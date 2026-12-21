@@ -346,6 +346,14 @@ const [paymentStatusError, setPaymentStatusError] = useState(false);
   const [search, setSearch] = useState("");
   const [productFilter, setProductFilter] = useState("전체");
   const [summaryDepartures, setSummaryDepartures] = useState<SeatDeparture[]>([]);
+  const courseByDeparture = useMemo(() => {
+    const courses = new Map<string, string>();
+    for (const departure of summaryDepartures) {
+      const course = departure.course?.trim();
+      if (course && course !== "정산용") courses.set(String(departure.id), course);
+    }
+    return courses;
+  }, [summaryDepartures]);
   const defaultDepartureRange = getDefaultDepartureRange();
 
   const [departureFrom, setDepartureFrom] = useState(
@@ -3139,6 +3147,7 @@ function resetFilters() {
                 <tr>
                   <th className="px-4 py-4 text-center">번호</th>
                   <th className="px-4 py-4 text-left">이름</th>
+                  <th className="whitespace-nowrap px-2 py-4 text-center">일정</th>
                   <th className="px-4 py-4 text-center">명단</th>
                   <th className="px-4 py-4 text-left">연락처</th>
                   <th className="px-4 py-4 text-left">상품</th>
@@ -3162,7 +3171,7 @@ function resetFilters() {
     ),
   }}
 >
-                      <td colSpan={10} className="px-4 py-3">
+                      <td colSpan={11} className="px-4 py-3">
                         <button
                           type="button"
                           onClick={() =>
@@ -3245,6 +3254,9 @@ function resetFilters() {
   )}
 </td>
 
+                          <td className="whitespace-nowrap px-2 py-4 text-center font-medium text-gray-700">
+                            {courseByDeparture.get(String(item.departure_id)) ?? "—"}
+                          </td>
                           <td className="whitespace-nowrap px-4 py-4 text-center">
                             {(() => {
                               const roster = getRosterProgress(item);
@@ -3387,7 +3399,7 @@ function resetFilters() {
                 {paginated.length === 0 && (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={11}
                       className="px-4 py-16 text-center text-gray-500"
                     >
                       조건에 맞는 예약 내역이 없습니다.
