@@ -1226,8 +1226,8 @@ export default function Settlement({ reservations, departure }: Props) {
 
                     <div className="grid gap-4 sm:grid-cols-3">
                       <div>
-                        <div className="mb-1 text-xs text-gray-500">
-                          1인 항공료
+                        <div className="mb-1 break-keep text-xs text-gray-600">
+                          <strong>1인 항공료</strong> (인솔자가 포함됩니다)
                         </div>
                         <input
                           type="number"
@@ -1244,8 +1244,8 @@ export default function Settlement({ reservations, departure }: Props) {
                       </div>
 
                       <div>
-                        <div className="mb-1 text-xs text-gray-500">
-                          1인 랜드비
+                        <div className="mb-1 break-keep text-xs text-gray-600">
+                          <strong>1인 랜드비</strong> (인솔자가 제외됩니다)
                         </div>
                         <input
                           type="number"
@@ -1262,8 +1262,8 @@ export default function Settlement({ reservations, departure }: Props) {
                       </div>
 
                       <div>
-                        <div className="mb-1 text-xs text-gray-500">
-                          기타비용
+                        <div className="mb-1 break-keep text-xs text-gray-600">
+                          <strong>기타비용</strong> (보험료 또는 기타 추가금 합계 기재)
                         </div>
                         <input
                           type="number"
