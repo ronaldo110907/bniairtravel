@@ -137,7 +137,18 @@ function applyPlan(sheet, plan) {
     row.values[1].formattedValue=new Date((serial-25569)*86400000).toISOString().slice(0,10);
   }
 }
-test('new March 26 is added, sorted, uses website seats, and keeps existing price/notes/styles', () => {
+test('existing dates follow sale and restored prices without losing notes', () => {
+  const sheet=sheetFixture();
+  for (const price of [1090000,1330000]) {
+    const plan=planSync([{...detailedDepartures[0],price},detailedDepartures[1]],[],sheet);
+    assert.equal(plan.addedCount,0);
+    applyPlan(sheet,plan);
+    const cells=sheet.data[0].rowData[3].values;
+    assert.equal(cells[4].userEnteredValue.numberValue,price);
+    assert.equal(cells[9].userEnteredValue.stringValue,'earlier date');
+  }
+});
+test('new March 26 is added, sorted, uses website seats and prices, and keeps existing notes/styles', () => {
   const sheet=sheetFixture();
   const before=structuredClone(sheet);
   const result=planSync([...detailedDepartures,addedDeparture],[
@@ -150,7 +161,7 @@ test('new March 26 is added, sorted, uses website seats, and keeps existing pric
   const output=table(result).map(r=>r.values);
   assert.deepEqual(output.map(r=>r[0].userEnteredValue.numberValue),[1,2,3]);
   assert.deepEqual(output.map(r=>r[5].userEnteredValue.numberValue),[20,20,20]);
-  assert.equal(output[1][4].userEnteredValue.numberValue,1550000);
+  assert.equal(output[1][4].userEnteredValue.numberValue,1400000);
   assert.deepEqual(output[1][4].userEnteredFormat,before.data[0].rowData[3].values[4].userEnteredFormat);
   assert.equal(output[1][9].userEnteredValue.stringValue,'later date');
   assert.equal(output[1][9].note,'keep note');

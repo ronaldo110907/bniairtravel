@@ -112,8 +112,8 @@ export function buildZhangjiajieSyncRequests(
       throw new Error(`총좌석을 확인해 주세요: ${departure.departure_date}`);
     }
     const old = existing.get(key(departure.departure_date, departure.course!));
-    if (!old && (departure.price == null || !Number.isFinite(departure.price) || departure.price < 0)) {
-      throw new Error(`신규 출발일의 금액을 확인해 주세요: ${departure.departure_date}`);
+    if (departure.price == null || !Number.isFinite(departure.price) || departure.price < 0) {
+      throw new Error(`금액을 확인해 주세요: ${departure.departure_date}`);
     }
     const styleSource = old ?? [...existing.values()].find(cells =>
       text(cells[3]) === departure.course && cells[4]?.userEnteredValue?.numberValue === departure.price
@@ -130,14 +130,14 @@ export function buildZhangjiajieSyncRequests(
       };
     });
     const row = startRow + index + 1;
-    // E/J keep existing amounts/notes. C/I always reference their own sorted row.
+    // E follows the current departure price on both sheets. J retains the existing note.
     cells[0].userEnteredValue = { numberValue: index + 1 };
     cells[1].userEnteredValue = {
       numberValue: Date.parse(departure.departure_date + "T00:00:00Z") / 86400000 + 25569,
     };
     cells[2].userEnteredValue = { formulaValue: `=CHOOSE(WEEKDAY(B${row}),"일","월","화","수","목","금","토")` };
     cells[3].userEnteredValue = { stringValue: departure.course! };
-    if (!old) cells[4].userEnteredValue = { numberValue: departure.price! };
+    cells[4].userEnteredValue = { numberValue: departure.price };
     cells[5].userEnteredValue = departure.seat == null ? {} : { numberValue: departure.seat };
     cells[6].userEnteredValue = { numberValue: usage[index].values[0][0] };
     cells[7].userEnteredValue = { numberValue: usage[index].values[0][1] };
@@ -223,7 +223,6 @@ export function buildZhangjiajieAdminSyncRequests(
   const pending: sheets_v4.Schema$Request[] = [];
   for (const [index, source] of (table?.rows ?? []).entries()) {
     const departure = sorted[index];
-    if (departure.price == null || !Number.isFinite(departure.price) || departure.price < 0) throw new Error(`금액을 확인해 주세요: ${departure.departure_date}`);
     const existingRow = positions.get(`${departure.departure_date}|${departure.course}`);
     const rowIndex = existingRow ?? nextRow++;
     if (existingRow == null) {
@@ -238,7 +237,6 @@ export function buildZhangjiajieAdminSyncRequests(
     }));
     cells[0].userEnteredValue = { formulaValue: `=ROW()-${startRow}` };
     cells[2].userEnteredValue = { formulaValue: '=CHOOSE(WEEKDAY(INDEX(B:B,ROW())),"일","월","화","수","목","금","토")' };
-    cells[4].userEnteredValue = { numberValue: departure.price };
     cells[8].userEnteredValue = { formulaValue: '=IF(INDEX(F:F,ROW())="","",INDEX(F:F,ROW())-INDEX(G:G,ROW())-INDEX(H:H,ROW()))' };
     pending.push({ updateCells: { start: { sheetId, rowIndex, columnIndex: 0 }, rows: [{ values: cells }], fields: existingRow == null ? "userEnteredValue,userEnteredFormat" : "userEnteredValue" } });
   }
