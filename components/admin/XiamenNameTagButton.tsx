@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
@@ -12,12 +12,13 @@ type DepartureGroup = {
   departureId: string | null;
   departureDate: string;
   product: string;
-  reservationCount: number;
+  teams: { id: string; name: string; count: number }[];
   peopleCount: number;
 };
 
 type NameTagPerson = {
   id: string;
+  reservationId: string;
   name: string;
   passportLastName: string;
   passportFirstName: string;
@@ -34,7 +35,12 @@ export default function XiamenNameTagButton() {
     null,
   );
 
-  const [people, setPeople] = useState<NameTagPerson[]>([]);
+  const [roster, setRoster] = useState<NameTagPerson[]>([]);
+  const [teamIds, setTeamIds] = useState<string[]>([]);
+  const request = useRef(0);
+  const people = useMemo(() => (selectedGroup?.teams ?? []).flatMap(team =>
+    teamIds.includes(team.id) ? roster.filter(p => p.reservationId === team.id) : []
+  ), [selectedGroup, teamIds, roster]);
   const [peopleLoading, setPeopleLoading] = useState(false);
   const [previewPage, setPreviewPage] = useState(1);
   const [pdfGenerating, setPdfGenerating] = useState(false);
@@ -108,10 +114,12 @@ export default function XiamenNameTagButton() {
   }
 
   async function openModal() {
+    const current = ++request.current;
     setOpen(true);
     setLoading(true);
     setSelectedGroup(null);
-    setPeople([]);
+    setRoster([]);
+    setGroups([]);
     setPreviewPage(1);
 
     try {
@@ -124,34 +132,16 @@ export default function XiamenNameTagButton() {
 
       const { data: reservations, error: reservationError } = await supabase
         .from("reservations")
-        .select("id, product, departure_id, departure_date, status")
+        .select("id, name, product, departure_id, departure_date, status, reservation_people(id,is_guide)")
         .neq("status", "취소")
         .gte("departure_date", todayString)
-        .order("departure_date", { ascending: true });
+        .order("departure_date", { ascending: true })
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true });
 
+      if (current !== request.current) return;
       if (reservationError) {
         throw reservationError;
-      }
-
-      const reservationIds = (reservations ?? []).map((item) => item.id);
-
-      let peopleData: {
-        id: string;
-        reservation_id: string;
-        is_guide: boolean;
-      }[] = [];
-
-      if (reservationIds.length > 0) {
-        const { data, error: peopleError } = await supabase
-          .from("reservation_people")
-          .select("id, reservation_id, is_guide")
-          .in("reservation_id", reservationIds);
-
-        if (peopleError) {
-          throw peopleError;
-        }
-
-        peopleData = data ?? [];
       }
 
       const map = new Map<string, DepartureGroup>();
@@ -162,16 +152,19 @@ export default function XiamenNameTagButton() {
 
         const key = reservation.departure_id || `${departureDate}__${product}`;
 
-        const peopleCount = peopleData.filter(
-          (person) =>
-            String(person.reservation_id) === String(reservation.id) &&
-            !person.is_guide,
+        const peopleCount = (reservation.reservation_people ?? []).filter(
+          (person: { is_guide: boolean }) => !person.is_guide,
         ).length;
+        const team = {
+          id: String(reservation.id),
+          name: reservation.name?.trim() || "예약자명 미등록",
+          count: peopleCount,
+        };
 
         const existing = map.get(key);
 
         if (existing) {
-          existing.reservationCount += 1;
+          existing.teams.push(team);
           existing.peopleCount += peopleCount;
         } else {
           map.set(key, {
@@ -179,7 +172,7 @@ export default function XiamenNameTagButton() {
             departureId: reservation.departure_id ?? null,
             departureDate,
             product,
-            reservationCount: 1,
+            teams: [team],
             peopleCount,
           });
         }
@@ -194,20 +187,23 @@ export default function XiamenNameTagButton() {
       console.error("NAMETAG DEPARTURE LOAD ERROR", error);
       alert("네임택 출발일 목록을 불러오지 못했습니다.");
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
   }
 
   async function selectDeparture(group: DepartureGroup) {
+    const current = ++request.current;
     setSelectedGroup(group);
+    setTeamIds(group.teams.map(team => team.id));
     setPeopleLoading(true);
-    setPeople([]);
+    setRoster([]);
     setPreviewPage(1);
 
     try {
       let reservationQuery = supabase
         .from("reservations")
         .select("id")
+        .in("id", group.teams.map(team => team.id))
         .neq("status", "취소");
 
       if (group.departureId) {
@@ -218,12 +214,13 @@ export default function XiamenNameTagButton() {
       } else {
         reservationQuery = reservationQuery
           .eq("departure_date", group.departureDate)
-          .eq("product", group.product);
+          .is("departure_id", null);
       }
 
       const { data: reservations, error: reservationError } =
         await reservationQuery;
 
+      if (current !== request.current) return;
       if (reservationError) {
         throw reservationError;
       }
@@ -231,7 +228,6 @@ export default function XiamenNameTagButton() {
       const reservationIds = (reservations ?? []).map((item) => item.id);
 
       if (reservationIds.length === 0) {
-        setPeople([]);
         return;
       }
 
@@ -250,8 +246,10 @@ export default function XiamenNameTagButton() {
         )
         .in("reservation_id", reservationIds)
         .eq("is_guide", false)
-        .order("sort_order", { ascending: true });
+        .order("sort_order", { ascending: true })
+        .order("id", { ascending: true });
 
+      if (current !== request.current) return;
       if (peopleError) {
         throw peopleError;
       }
@@ -270,17 +268,18 @@ export default function XiamenNameTagButton() {
         })
         .map((person) => ({
           id: person.id,
+          reservationId: String(person.reservation_id),
           name: person.name ?? "",
           passportLastName: person.passport_last_name ?? "",
           passportFirstName: person.passport_first_name ?? "",
         }));
 
-      setPeople(cleaned);
+      setRoster(cleaned);
     } catch (error) {
       console.error("NAMETAG PEOPLE LOAD ERROR", error);
       alert("네임택 명단을 불러오지 못했습니다.");
     } finally {
-      setPeopleLoading(false);
+      if (current === request.current) setPeopleLoading(false);
     }
   }
 
@@ -686,9 +685,10 @@ export default function XiamenNameTagButton() {
   }
 
   function closeModal() {
+    ++request.current;
     setOpen(false);
     setSelectedGroup(null);
-    setPeople([]);
+    setRoster([]);
     setPreviewPage(1);
   }
 
@@ -717,8 +717,8 @@ export default function XiamenNameTagButton() {
 
                 <p className="mt-1 text-sm text-gray-500">
                   {selectedGroup
-                    ? "출력 전 네임택을 확인해주세요."
-                    : "출발일을 선택해주세요."}
+                    ? "출력할 팀과 네임택을 확인해주세요."
+                    : "출발일을 선택한 뒤 출력할 팀을 고를 수 있습니다."}
                 </p>
               </div>
 
@@ -762,6 +762,13 @@ export default function XiamenNameTagButton() {
                           <p className="mt-1 text-sm font-semibold text-gray-700">
                             {group.product}
                           </p>
+                          <span className="mt-2 flex flex-wrap gap-1.5">
+                            {group.teams.map(team => (
+                              <span key={team.id} className="rounded-md bg-blue-50 px-2 py-1 text-sm font-semibold text-blue-900">
+                                {team.name} · {team.count}명
+                              </span>
+                            ))}
+                          </span>
                         </div>
 
                         <div className="shrink-0 text-right">
@@ -770,7 +777,7 @@ export default function XiamenNameTagButton() {
                           </p>
 
                           <p className="text-xs text-gray-400">
-                            예약 {group.reservationCount}건
+                            예약 {group.teams.length}건
                           </p>
                         </div>
                       </div>
@@ -789,6 +796,9 @@ export default function XiamenNameTagButton() {
                     <p className="text-sm font-semibold text-gray-600">
                       {selectedGroup.product}
                     </p>
+                    {selectedGroup.teams.length === 1 && (
+                      <p className="text-sm font-bold text-blue-900">{selectedGroup.teams[0].name}</p>
+                    )}
                   </div>
 
                   <div className="text-right">
@@ -797,10 +807,33 @@ export default function XiamenNameTagButton() {
                     </p>
 
                     <p className="text-xs text-gray-400">
-                      예약 {selectedGroup.reservationCount}건
+                      예약 {selectedGroup.teams.length}건
                     </p>
                   </div>
                 </div>
+
+                {!peopleLoading && selectedGroup.teams.length > 1 && (
+                  <fieldset disabled={pdfGenerating || excelGenerating} className="mb-4">
+                    <legend className="mb-2 text-sm font-bold text-gray-800">출력할 팀 선택</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {selectedGroup.teams.map(team => {
+                        const count = roster.filter(person => person.reservationId === team.id).length;
+                        const checked = count > 0 && teamIds.includes(team.id);
+                        return (
+                          <label key={team.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${checked ? "border-blue-300 bg-blue-50 text-blue-900" : "border-gray-200 text-gray-500"}`}>
+                            <input type="checkbox" checked={checked} disabled={!count}
+                              onChange={() => {
+                                setTeamIds(ids => checked ? ids.filter(id => id !== team.id) : [...ids, team.id]);
+                                setPreviewPage(1);
+                              }}
+                            />
+                            {team.name} · {count ? `${count}명` : "출력 명단 없음"}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                )}
 
                 {peopleLoading ? (
                   <div className="py-16 text-center text-sm font-semibold text-gray-500">
@@ -808,7 +841,7 @@ export default function XiamenNameTagButton() {
                   </div>
                 ) : people.length === 0 ? (
                   <div className="py-16 text-center text-sm text-gray-500">
-                    등록된 예약자 명단이 없습니다.
+                    {roster.length ? "출력할 팀을 선택해주세요." : "출력 가능한 명단이 없습니다."}
                   </div>
                 ) : (
                   <>
@@ -916,8 +949,9 @@ export default function XiamenNameTagButton() {
                   <button
                     type="button"
                     onClick={() => {
+                      ++request.current;
                       setSelectedGroup(null);
-                      setPeople([]);
+                      setRoster([]);
                       setPreviewPage(1);
                     }}
                     className="
