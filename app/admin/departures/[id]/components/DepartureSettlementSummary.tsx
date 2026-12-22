@@ -4,13 +4,17 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { downloadDepartureSettlementExcel } from "./downloadDepartureSettlementExcel";
 
+import { settlementAmounts } from "./settlementAmounts";
+
 type Props = {
+  settlementVersion: number;
   reservations: any[];
   departure: any;
 };
 
 export default function DepartureSettlementSummary({
   reservations,
+  settlementVersion,
   departure,
 }: Props) {
   const [settlements, setSettlements] = useState<any[]>([]);
@@ -22,7 +26,7 @@ export default function DepartureSettlementSummary({
     if (reservations.length > 0) {
       loadSettlements();
     }
-  }, [reservations]);
+  }, [reservations, settlementVersion]);
 
   useEffect(() => {
     setInsuranceCost(Number(departure?.insurance_cost || 0));
@@ -85,11 +89,9 @@ export default function DepartureSettlementSummary({
     const landCost = Number(settlement?.land_cost || 0);
     const otherCost = Number(settlement?.other_cost || 0);
 
-    const sales = unitPrice * paidPeople;
-
-    const expense = airfare * peopleCount + landCost * paidPeople + otherCost;
-
-    const profit = sales - expense;
+    const { totalPrice: sales, totalCost: expense, profit } = settlementAmounts({
+      peopleCount, paidPeopleCount: paidPeople, unitPrice, airfare, landCost, otherCost,
+    });
 
     return {
       id: reservation.id,

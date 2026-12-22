@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { downloadSettlementExcel } from "./downloadSettlementExcel";
 
+import { settlementAmounts } from "./settlementAmounts";
+
 type Props = {
+  onSaved?: () => void;
   reservations: any[];
   departure: any;
 };
@@ -43,7 +46,7 @@ function getPeopleCounts(reservation: any) {
   };
 }
 
-export default function Settlement({ reservations, departure }: Props) {
+export default function Settlement({ reservations, departure, onSaved }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [unitPrices, setUnitPrices] = useState<Record<string, number>>({});
   const [settlementIds, setSettlementIds] = useState<Record<string, number>>(
@@ -354,10 +357,21 @@ export default function Settlement({ reservations, departure }: Props) {
     await loadPayments();
   }
 
+  function amountsFor(reservation: any) {
+    const { totalPeople, paidPeople } = getPeopleCounts(reservation);
+    return settlementAmounts({
+      peopleCount: totalPeople,
+      paidPeopleCount: paidPeople,
+      unitPrice: unitPrices[reservation.id] || 0,
+      airfare: airfares[reservation.id] || 0,
+      landCost: landCosts[reservation.id] || 0,
+      otherCost: otherCosts[reservation.id] || 0,
+    });
+  }
+
   async function saveSettlement(reservation: any) {
     const unitPrice = unitPrices[reservation.id] || 0;
-    const { paidPeople } = getPeopleCounts(reservation);
-    const totalPrice = unitPrice * paidPeople;
+    const { totalPrice } = amountsFor(reservation);
 
     const airfare = airfares[reservation.id] || 0;
     const landCost = landCosts[reservation.id] || 0;
@@ -393,6 +407,7 @@ export default function Settlement({ reservations, departure }: Props) {
       [reservation.id]: data.id,
     }));
 
+    onSaved?.();
     alert("저장되었습니다.");
   }
 
@@ -560,13 +575,13 @@ export default function Settlement({ reservations, departure }: Props) {
     const nextCompleted = !completedMap[reservation.id];
 
     const unitPrice = unitPrices[reservation.id] || 0;
-    const { paidPeople } = getPeopleCounts(reservation);
+    const { totalPrice } = amountsFor(reservation);
 
     const { error } = await supabase.from("reservation_settlements").upsert(
       {
         reservation_id: reservation.id,
         unit_price: unitPrice,
-        total_price: unitPrice * paidPeople,
+        total_price: totalPrice,
         airfare: airfares[reservation.id] || 0,
         land_cost: landCosts[reservation.id] || 0,
         other_cost: otherCosts[reservation.id] || 0,
@@ -584,6 +599,7 @@ export default function Settlement({ reservations, departure }: Props) {
       return;
     }
 
+    onSaved?.();
     setCompletedMap((prev) => ({
       ...prev,
       [reservation.id]: nextCompleted,
@@ -594,17 +610,15 @@ export default function Settlement({ reservations, departure }: Props) {
     <div>
       <h2 className="mb-4 text-xl font-bold">💰 정산</h2>
 
-      <div className="mb-4 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700">
-        ※ 인솔자는 좌석 인원에는 포함되며, 정산금액은 0원으로 처리됩니다.
-      </div>
-
       <div className="space-y-3">
         {reservations.length === 0 ? (
           <div className="rounded-lg bg-gray-50 p-6 text-center text-gray-500">
             등록된 예약이 없습니다.
           </div>
         ) : (
-          reservations.map((reservation) => (
+          reservations.map((reservation) => {
+            const amounts = amountsFor(reservation);
+            return (
             <div
               key={reservation.id}
               className="rounded-xl border bg-white p-5"
@@ -667,7 +681,7 @@ export default function Settlement({ reservations, departure }: Props) {
                       </div>
 
                       <div>
-                        <div className="mb-1 text-xs text-gray-500">인원</div>
+                        <div className="mb-1 text-xs text-gray-500">상품가 적용 인원</div>
                         <div className="rounded-lg bg-gray-100 px-3 py-2 text-right">
                           {getPeopleCounts(reservation).paidPeople}명
                           {getPeopleCounts(reservation).guideCount > 0 && (
@@ -681,14 +695,10 @@ export default function Settlement({ reservations, departure }: Props) {
 
                       <div>
                         <div className="mb-1 text-xs text-gray-500">
-                          총 여행경비
+                          총 매출{amounts.guideCount > 0 && " (인솔자 항공료 포함)"}
                         </div>
                         <div className="rounded-lg bg-blue-50 px-3 py-2 text-right font-bold text-blue-700">
-                          {(
-                            (unitPrices[reservation.id] || 0) *
-                            getPeopleCounts(reservation).paidPeople
-                          ).toLocaleString()}
-                          원
+                          {amounts.totalPrice.toLocaleString()}원
                         </div>
                       </div>
                     </div>
@@ -1021,8 +1031,7 @@ export default function Settlement({ reservations, departure }: Props) {
 
                             <span className="font-bold text-red-600">
                               {Math.max(
-                                (unitPrices[reservation.id] || 0) *
-                                  getPeopleCounts(reservation).paidPeople -
+                                amounts.totalPrice -
                                   (payments[reservation.id]?.reduce(
                                     (sum, payment) =>
                                       sum + Number(payment.amount || 0),
@@ -1227,7 +1236,7 @@ export default function Settlement({ reservations, departure }: Props) {
                     <div className="grid gap-4 sm:grid-cols-3">
                       <div>
                         <div className="mb-1 break-keep text-xs text-gray-600">
-                          <strong>1인 항공료</strong> (인솔자가 포함됩니다)
+                          <strong>1인 항공료</strong> (인솔자 포함)
                         </div>
                         <input
                           type="number"
@@ -1245,7 +1254,7 @@ export default function Settlement({ reservations, departure }: Props) {
 
                       <div>
                         <div className="mb-1 break-keep text-xs text-gray-600">
-                          <strong>1인 랜드비</strong> (인솔자가 제외됩니다)
+                          <strong>1인 랜드비</strong> (인솔자 제외)
                         </div>
                         <input
                           type="number"
@@ -1263,7 +1272,7 @@ export default function Settlement({ reservations, departure }: Props) {
 
                       <div>
                         <div className="mb-1 break-keep text-xs text-gray-600">
-                          <strong>기타비용</strong> (보험료 또는 기타 추가금 합계 기재)
+                          <strong>기타비용</strong> (보험료 등 추가금 합계)
                         </div>
                         <input
                           type="number"
@@ -1286,11 +1295,7 @@ export default function Settlement({ reservations, departure }: Props) {
                           </span>
 
                           <span className="font-semibold">
-                            {(
-                              (airfares[reservation.id] || 0) *
-                              (reservation.people?.length || 0)
-                            ).toLocaleString()}
-                            원
+                            {amounts.totalAirfare.toLocaleString()}원
                           </span>
                         </div>
 
@@ -1301,11 +1306,7 @@ export default function Settlement({ reservations, departure }: Props) {
                           </span>
 
                           <span className="font-semibold">
-                            {(
-                              (landCosts[reservation.id] || 0) *
-                              getPeopleCounts(reservation).paidPeople
-                            ).toLocaleString()}
-                            원
+                            {amounts.totalLandCost.toLocaleString()}원
                           </span>
                         </div>
 
@@ -1316,14 +1317,7 @@ export default function Settlement({ reservations, departure }: Props) {
                           </span>
 
                           <span className="font-bold text-orange-700">
-                            {(
-                              (airfares[reservation.id] || 0) *
-                                (reservation.people?.length || 0) +
-                              (landCosts[reservation.id] || 0) *
-                                getPeopleCounts(reservation).paidPeople +
-                              (otherCosts[reservation.id] || 0)
-                            ).toLocaleString()}
-                            원
+                            {amounts.totalCost.toLocaleString()}원
                           </span>
                         </div>
 
@@ -1334,16 +1328,7 @@ export default function Settlement({ reservations, departure }: Props) {
                           </span>
 
                           <span className="font-bold text-green-700">
-                            {(
-                              (unitPrices[reservation.id] || 0) *
-                                (reservation.people?.length || 0) -
-                              ((airfares[reservation.id] || 0) *
-                                (reservation.people?.length || 0) +
-                                (landCosts[reservation.id] || 0) *
-                                  getPeopleCounts(reservation).paidPeople +
-                                (otherCosts[reservation.id] || 0))
-                            ).toLocaleString()}
-                            원
+                            {amounts.profit.toLocaleString()}원
                           </span>
                         </div>
                       </div>
@@ -1406,7 +1391,8 @@ export default function Settlement({ reservations, departure }: Props) {
                 </div>
               )}
             </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

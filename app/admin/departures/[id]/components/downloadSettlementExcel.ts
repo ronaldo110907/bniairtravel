@@ -1,5 +1,7 @@
 import * as XLSX from "xlsx-js-style";
 
+import { settlementAmounts } from "./settlementAmounts";
+
 type Payment = {
   payment_date: string;
   payment_type: string;
@@ -40,14 +42,8 @@ export function downloadSettlementExcel({
   payments,
   isCompleted,
 }: SettlementExcelParams) {
-  const totalPrice = unitPrice * paidPeopleCount;
-
-  const totalAirfare = airfare * peopleCount;
-  const totalLandCost = landCost * paidPeopleCount;
-
-  const totalCost = totalAirfare + totalLandCost + otherCost;
-
-  const profit = totalPrice - totalCost;
+  const { guideCount, productSales, totalPrice, totalAirfare, totalLandCost, totalCost, profit } =
+    settlementAmounts({ peopleCount, paidPeopleCount, unitPrice, airfare, landCost, otherCost });
 
   const totalPayment = payments.reduce(
     (sum, payment) => sum + Number(payment.amount || 0),
@@ -75,12 +71,18 @@ export function downloadSettlementExcel({
     ["매 출", "", "", ""],
 
     ["구분", "단가", "인원", "금액"],
-    ["상품가", unitPrice, paidPeopleCount, totalPrice],
-
+    ["상품가", unitPrice, paidPeopleCount, productSales],
+  ];
+  if (guideCount > 0) {
+    rows.push(["총 매출", "인솔자 항공료 포함", "", totalPrice]);
+  }
+  const paymentTitleRow = rows.length;
+  const salesCell = guideCount > 0 ? "D8" : "D7";
+  rows.push(
     ["입 금 내 역", "", "", ""],
 
     ["입금일", "구분", "입금액", "메모"],
-  ];
+  );
 
   if (payments.length === 0) {
     rows.push(["-", "등록된 입금내역 없음", 0, "-"]);
@@ -120,7 +122,7 @@ export function downloadSettlementExcel({
   // 셀 병합
   // ==============================
 
-  const paymentStartRow = 9;
+  const paymentStartRow = paymentTitleRow + 2;
   const paymentCount = Math.max(payments.length, 1);
 
   const totalPaymentRow = paymentStartRow + paymentCount;
@@ -149,8 +151,14 @@ export function downloadSettlementExcel({
   ws["D7"] = {
     t: "n",
     f: "B7*C7",
-    v: totalPrice,
+    v: productSales,
   };
+  if (guideCount > 0) {
+    const flight = airfareRow + 1;
+    ws.D8 = { t: "n", f: `D7+B${flight}*(C${flight}-C7)`, v: totalPrice };
+    ws["C" + flight] = { t: "n", f: "C7+" + guideCount, v: peopleCount };
+    ws["C" + (landRow + 1)] = { t: "n", f: "C7", v: paidPeopleCount };
+  }
 
   // 총 입금액 = 입금내역 합계
   const totalPaymentCell = XLSX.utils.encode_cell({
@@ -170,7 +178,7 @@ export function downloadSettlementExcel({
     v: totalPayment,
   };
 
-  // 미수금 = 상품가 - 총 입금액
+  // 미수금 = 총 매출 - 총 입금액
   const unpaidCell = XLSX.utils.encode_cell({
     r: unpaidRow,
     c: 2,
@@ -178,7 +186,7 @@ export function downloadSettlementExcel({
 
   ws[unpaidCell] = {
     t: "n",
-    f: `MAX(D7-${totalPaymentCell},0)`,
+    f: `MAX(${salesCell}-${totalPaymentCell},0)`,
     v: unpaid,
   };
 
@@ -218,7 +226,7 @@ export function downloadSettlementExcel({
     v: totalCost,
   };
 
-  // 예약 수익 = 상품가 - 총 원가
+  // 예약 수익 = 총 매출 - 총 원가
   const profitCell = XLSX.utils.encode_cell({
     r: profitRow,
     c: 3,
@@ -226,7 +234,7 @@ export function downloadSettlementExcel({
 
   ws[profitCell] = {
     t: "n",
-    f: `D7-${totalCostCell}`,
+    f: `${salesCell}-${totalCostCell}`,
     v: profit,
   };
 
@@ -248,8 +256,8 @@ export function downloadSettlementExcel({
 
     // 입금내역 제목
     {
-      s: { r: 7, c: 0 },
-      e: { r: 7, c: 3 },
+      s: { r: paymentTitleRow, c: 0 },
+      e: { r: paymentTitleRow, c: 3 },
     },
 
     // 총 입금액
@@ -316,7 +324,7 @@ export function downloadSettlementExcel({
       return { hpt: 34 };
     }
 
-    if (index === 4 || index === 7 || index === costTitleRow) {
+    if (index === 4 || index === paymentTitleRow || index === costTitleRow) {
       return { hpt: 25 };
     }
 
@@ -508,7 +516,7 @@ export function downloadSettlementExcel({
   // 구역 제목
   // ==============================
 
-  const sectionRows = [4, 7, costTitleRow];
+  const sectionRows = [4, paymentTitleRow, costTitleRow];
 
   sectionRows.forEach((row) => {
     const address = XLSX.utils.encode_cell({
@@ -562,7 +570,7 @@ export function downloadSettlementExcel({
   // 표 헤더
   // ==============================
 
-  const headerRows = [5, 8, costHeaderRow];
+  const headerRows = [5, paymentTitleRow + 1, costHeaderRow];
 
   headerRows.forEach((row) => {
     for (let col = 0; col <= 3; col++) {
@@ -618,18 +626,6 @@ export function downloadSettlementExcel({
   });
 
   // 인원 숫자는 원 표시 제거
-  if (ws["C7"]) {
-    ws["C7"].z = '0"명"';
-
-    ws["C7"].s = {
-      ...ws["C7"].s,
-      alignment: {
-        horizontal: "center",
-        vertical: "center",
-      },
-    };
-  }
-
   const airfarePeopleCell = XLSX.utils.encode_cell({
     r: airfareRow,
     c: 2,
@@ -640,7 +636,7 @@ export function downloadSettlementExcel({
     c: 2,
   });
 
-  [airfarePeopleCell, landPeopleCell].forEach((address) => {
+  ["C7", airfarePeopleCell, landPeopleCell].forEach((address) => {
     if (ws[address]) {
       ws[address].z = '0"명"';
 
@@ -658,7 +654,7 @@ export function downloadSettlementExcel({
   // 총계 강조
   // ==============================
 
-  [totalPaymentRow, unpaidRow, totalCostRow, profitRow].forEach((row) => {
+  [...(guideCount > 0 ? [7] : []), totalPaymentRow, unpaidRow, totalCostRow, profitRow].forEach((row) => {
     for (let col = 0; col <= 3; col++) {
       const address = XLSX.utils.encode_cell({
         r: row,

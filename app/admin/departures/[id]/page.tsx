@@ -12,6 +12,7 @@ import DepartureSettlementSummary from "./components/DepartureSettlementSummary"
 export default function DepartureDetailPage() {
   const params = useParams();
 
+  const [settlementVersion, setSettlementVersion] = useState(0);
   const [departure, setDeparture] = useState<any>(null);
   const [reservations, setReservations] = useState<any[]>([]);
   const [sharedReservedCount, setSharedReservedCount] = useState<number | null>(null);
@@ -315,10 +316,12 @@ export default function DepartureDetailPage() {
       <RoomAssignment departureId={String(params.id)} />
 
       <div id="settlement">
-        <Settlement reservations={reservations} departure={departure} />
+        <Settlement reservations={reservations} departure={departure}
+          onSaved={() => setSettlementVersion(version => version + 1)} />
       </div>
 
       <DepartureSettlementSummary
+        settlementVersion={settlementVersion}
         reservations={reservations}
         departure={departure}
       />
