@@ -14,6 +14,7 @@ export type InvoiceDocument = {
   customerType: "individual" | "agency";
   unitPrice: number;
   total: number;
+  extras?: { label: string; detail: string; amount: number }[];
   previous: number;
   current: number;
   commission: number;
@@ -80,17 +81,34 @@ export async function generateInvoiceHwpx(data: InvoiceDocument, template?: Arra
   const count = `${data.people.length}명${guides ? ` (청구 ${paying}명 · 인솔자 FREE ${guides}명)` : ""}`;
   const name = `${data.name}${data.people.length > 1 ? ` 외 ${data.people.length - 1}명` : ""}`;
   const balance = Math.max(data.total - data.previous - data.current - data.commission, 0);
+  const extras = data.extras ?? [];
+  const base = data.total - extras.reduce((sum, row) => sum + row.amount, 0);
   fill(tables[0], [["수신", data.receiver], ["발신", `B.N.I(비엔아이)항공여행 / ${data.sender}`], ["발신일", data.date]]);
   const booking = [["예약자", name], ["상품 / 출발일", `${data.product} / ${data.departureDate}`], ["인원", count]];
   fill(tables[1], [...booking, ["청구구분", `${data.customerType === "agency" ? "여행사" : "개인고객"} / ${invoiceLabel(data.invoiceType)} 청구`]]);
   fill(tables[2], [
-    ["여행경비", `1인 금액 ${money(data.unitPrice)} × ${paying}명     총액 ${money(data.total)}`],
-    ["이전 청구금액", money(data.previous)], ["이번 청구금액", money(data.current)],
-    ["커미션", money(data.commission)], [data.invoiceType === "deposit" ? "잔금" : "최종결제", money(balance)],
+    ["여행경비", `1인 금액 ${money(data.unitPrice)} × ${paying}명     총액 ${money(base)}`],
+    ["이전 청구금액", `− ${money(data.previous)}`], ["이번 청구금액", money(data.current)],
+    ["커미션", `− ${money(data.commission)}`], ["추후 청구 잔액", money(balance)],
     ["입금하실 금액", money(data.current)], ["입금기한", data.dueDate ? `${data.dueDate}까지 입금 부탁드립니다.` : ""],
     ["추가안내", data.notice],
   ]);
-  if (data.customerType === "individual") rows(tables[2])[3].remove();
+  const [, , currentRow, commissionRow, balanceRow] = rows(tables[2]);
+  if (balance === 0) balanceRow.remove();
+  if (data.customerType === "individual") commissionRow.remove();
+  else tables[2].insertBefore(commissionRow, currentRow);
+  if (extras.length) {
+    const anchor = rows(tables[2])[1];
+    const items = extras.map(item => [item.label, `${item.detail}     ${money(item.amount)}`]);
+    items.push(["여행경비 합계", money(data.total)]);
+    for (const [label, value] of items) {
+      const row = anchor.cloneNode(true) as Element;
+      const [left, right] = cells(row);
+      put(left, label);
+      put(right, value);
+      tables[2].insertBefore(row, anchor);
+    }
+  }
   fill(tables[3], [["은행 / 예금주", `${data.account.name} / ${data.account.owner}`], ["계좌번호", data.account.number]]);
   fill(tables[4], booking);
   const list = tables[5], listRows = rows(list), rowTemplate = listRows[1].cloneNode(true) as Element;

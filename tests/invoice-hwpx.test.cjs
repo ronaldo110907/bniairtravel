@@ -32,7 +32,7 @@ const modal = add(path.join(root, 'components/InvoiceModal.tsx'));
 const generator = add(path.join(root, 'lib/invoiceHwpx.ts'));
 const react = add(require.resolve('react')), client = add(require.resolve('react-dom/client'));
 let script = 'const graph=' + JSON.stringify(graph) + ';const cache={};function load(id){if(cache[id])return cache[id];const m={exports:{}};cache[id]=m.exports;new Function("require","module","exports","process",graph[id].code)(n=>load(graph[id].deps[n]),m,m.exports,{env:{NODE_ENV:"production"}});return cache[id]=m.exports;}';
-script += `window.inserts=0;window.prints=[];window.fixtureRows=[{id:'old',reservation_id:'demo',invoice_type:'deposit',amount:100000,created_at:'2026-10-01T00:00:00Z'}];
+script += `window.inserts=0;window.prints=[];window.fixtureRows=[{id:'old',reservation_id:'demo',invoice_type:'deposit',amount:location.search==='?extras'?4400000:100000,created_at:'2026-10-01T00:00:00Z'}];
 const realFetch=window.fetch;window.fetch=async(url,options={})=>{if(String(url).includes('/templates/'))return window.failTemplate?new Response('',{status:500}):realFetch(url,options);return Response.json({invoices:window.fixtureRows})};
 window.hwpx=load(${JSON.stringify(generator)});const React=load(${JSON.stringify(react)}),DOM=load(${JSON.stringify(client)}),Modal=load(${JSON.stringify(modal)}).default;
 function App(){const[open,setOpen]=React.useState(true);return React.createElement('main',null,React.createElement('button',{onClick:()=>setOpen(true)},'다시 열기'),React.createElement(Modal,{open,onClose:()=>setOpen(false),reservation:{id:'demo',name:'가상단체',product:'테스트 상품',departure_date:'2027-01-17',departure_id:'demo',departure_price:999000,people:[{id:'1',name:'샘플 가'},{id:'2',name:'샘플 나'},{id:'3',name:'샘플 인솔자',is_guide:true}]}}))}DOM.createRoot(document.getElementById('root')).render(React.createElement(App));`;
@@ -71,6 +71,7 @@ const server = http.createServer((req, res) => {
       });
     },{xml,header}),true);
     assert.match(xml, /청구 2명/); assert.match(xml, /1,998,000/); assert.match(xml, /1,498,000/);
+    assert.match(xml, /추후 청구 잔액/);
     assert.match(xml, /100,000/); assert.match(xml, /400,000/);
     assert.equal((xml.match(/binaryItemIDRef="invoiceStamp"/g) || []).length, 1);
     assert.equal((xml.match(/binaryItemIDRef="invoiceHeader"/g) || []).length, 3);
@@ -84,6 +85,50 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.evaluate(() => window.inserts), 1);
     assert.ok((await page.evaluate(() => window.prints[0].values)).includes('400,000'));
     console.log('PASS HWPX save, guide FREE, original amounts, repeat download and print without duplicate charge');
+
+    await page.goto(url + '?extras');
+    await submit().waitFor();
+    const add = () => page.getByRole('button', { name: '+ 추가비용', exact: true }).click();
+    const input = name => page.getByLabel(name, { exact: true });
+    await input('여행경비').fill('13520000');
+    await page.getByRole('button', { name: '여행사', exact: true }).click();
+    await input('커미션').fill('1440000');
+    await add();
+    assert.equal(await input('인원 1').inputValue(), '2');
+    for (const [index, label, price] of [[1, '관광 옵션', '61'], [2, '마사지 2회', '65']]) {
+      if (index === 2) await add();
+      await input('항목명 ' + index).fill(label);
+      await input('통화 ' + index).selectOption('USD');
+      await input('단가 ' + index).fill(price);
+      await input('환율 ' + index).fill('1333');
+      await input('인원 ' + index).fill('8');
+    }
+    assert.equal(await input('합계 1').inputValue(), '650,504');
+    await input('합계 1').fill('650500');
+    await input('환율 1').fill('1300');
+    assert.equal(await input('합계 1').inputValue(), '634,400');
+    await input('환율 1').fill('1333');
+    await input('합계 1').fill('650500');
+    await add();
+    await input('항목명 3').fill('왕복 추가금');
+    await input('단가 3').fill('20000');
+    await input('인원 3').fill('8');
+    await add();
+    await page.getByRole('button', { name: '추가비용 4 삭제' }).click();
+    await page.getByRole('button', { name: '잔액 전액 입력' }).click();
+    assert.equal(await charge().inputValue(), '9,183,660');
+    assert.equal(await page.getByText('추후 청구 잔액', {exact:true}).count(), 0);
+    const extraXml = await inspect(await download(submit()));
+    assert.match(extraXml, /− 4,400,000 원/);
+    assert.match(extraXml, /− 1,440,000 원/);
+    assert.doesNotMatch(extraXml, /추후 청구 잔액|최종결제/);
+    assert.match(extraXml, /이전 청구금액[\s\S]*커미션[\s\S]*이번 청구금액/);
+    for (const expected of ['관광 옵션','650,500','마사지 2회','693,160','왕복 추가금','160,000','15,023,660','9,183,660']) {
+      assert.ok(extraXml.includes(expected), expected);
+    }
+    assert.equal(await page.evaluate(() => window.inserts), 1);
+    assert.equal(await inspect(await download(page.getByRole('button', { name: 'HWPX 다시 받기' }))), extraXml);
+    console.log('PASS KRW/USD options, manual rate, adjusted totals and reissue');
 
     await ready(); await charge().fill('300000');
     await page.getByRole('button', { name: '인쇄&저장', exact: true }).click();
