@@ -10,6 +10,43 @@ new Function('require', 'exports', code)(() => ({}), exportsObject);
 const build = exportsObject.buildZhangjiajieSeatUpdates;
 const planSync = exportsObject.buildZhangjiajieSyncRequests;
 const planAdmin = exportsObject.buildZhangjiajieAdminSyncRequests;
+test('product read retries silently before proceeding, without replaying writes', async () => {
+  const delays = [];
+  const mod = {};
+  new Function('require', 'exports', 'setTimeout', 'console', code)(
+    () => ({}), mod, (done, ms) => { delays.push(ms); done(); }, { error() {} },
+  );
+  async function check(replies, expectedDelays, recovered) {
+    delays.length = 0;
+    const tables = [];
+    const db = { from(table) {
+      tables.push(table);
+      if (table !== 'products') throw new Error('reached departure read');
+      return {
+        select() { return this; }, eq() { return this; },
+        async maybeSingle() {
+          const next = replies.shift();
+          if (next instanceof Error) throw next;
+          return next;
+        },
+      };
+    }};
+    await assert.rejects(mod.syncZhangjiajieSeats(db),
+      recovered ? /reached departure read/ : /기존 좌석표를 유지/);
+    assert.deepEqual(delays, expectedDelays);
+    assert.deepEqual(tables, [
+      ...Array(expectedDelays.length + 1).fill('products'),
+      ...(recovered ? ['departures'] : []),
+    ]);
+  }
+  const ok = { data: { id: 'test' }, status: 200 };
+  const busy = { error: { code: 'busy' }, status: 503 };
+  await check([ok], [], true);
+  await check([busy, ok], [500], true);
+  await check([new TypeError('fetch failed'), { data: null, status: 200 }, ok], [500, 1500], true);
+  await check([busy, busy, busy], [500, 1500], false);
+  await check([{ error: { code: 'denied' }, status: 403 }], [], false);
+});
 const departures = [
   {id:'a',departure_date:'2027-03-02',course:'3박4일'},
   {id:'b',departure_date:'2027-03-03',course:'4박5일'},

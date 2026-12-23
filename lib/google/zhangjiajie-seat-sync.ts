@@ -258,10 +258,35 @@ export function buildZhangjiajieAdminSyncRequests(
   return { ...base, requests };
 }
 
+// Retry only the read, never a batch that may already have changed sheet rows.
+async function findZhangjiajieProduct(supabase: SupabaseClient) {
+  const delays = [500, 1500];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const { data, error, status } = await supabase.from("products")
+        .select("id").eq("slug", "zhangjiajie-2027").maybeSingle();
+      if (!error && data?.id) return data;
+      if (error && status !== 0 && status !== 408 && status !== 429 && status < 500) {
+        console.error("Zhangjiajie product lookup rejected", status, error.code);
+        break;
+      }
+      if (attempt === delays.length) {
+        console.error("Zhangjiajie product lookup exhausted", status, error?.code ?? "NO_PRODUCT");
+        break;
+      }
+    } catch (error) {
+      if (attempt === delays.length) {
+        console.error("Zhangjiajie product lookup unavailable", error);
+        break;
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+  }
+  throw new Error("상품 정보를 확인하지 못해 기존 좌석표를 유지했습니다.");
+}
+
 export async function syncZhangjiajieSeats(supabase: SupabaseClient) {
-  const { data: product, error: productError } = await supabase.from("products")
-    .select("id").eq("slug", "zhangjiajie-2027").single();
-  if (productError || !product) throw new Error("장가계 2027 상품을 찾을 수 없습니다.");
+  const product = await findZhangjiajieProduct(supabase);
   const { data: departureData, error: departureError } = await supabase.from("departures")
     .select("id,departure_date,course,price,seat").eq("product_id", product.id)
     .gte("departure_date", "2027-03-01").lte("departure_date", "2027-06-30");
