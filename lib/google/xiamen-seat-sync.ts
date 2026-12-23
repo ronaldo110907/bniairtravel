@@ -1,3 +1,5 @@
+import { flightInfo } from "../../data/xiamen";
+import { flightHeader } from "./flight-header";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { sheets_v4 } from "googleapis";
 import { getGoogleSheetsClient } from "./sheets";
@@ -222,6 +224,7 @@ export async function syncXiamenSeats(supabase: SupabaseClient) {
   const sheet = info.data.sheets?.find(s => s.properties?.title === SHEET_NAME);
   if (!sheet) throw new Error("구글시트 좌석현황 탭을 찾을 수 없습니다.");
   const plan = withPastDepartures(sheet, s => buildXiamenSyncRequests(departures, reservations, s));
+  plan.requests.push(...flightHeader(sheet, flightInfo, "horizontal"));
   await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: plan.requests } });
   let adminFailure = "관리자 시트의 연동 계정 권한과 좌석현황 탭을 확인해 주세요.";
   try {
@@ -236,6 +239,7 @@ export async function syncXiamenSeats(supabase: SupabaseClient) {
       throw error;
     }
     adminFailure = "관리자 시트 쓰기에 실패했습니다. 보호 범위의 연동 계정 권한을 확인해 주세요.";
+    adminPlan.requests.push(...flightHeader(admin, flightInfo, "admin"));
     await sheets.spreadsheets.batchUpdate({ spreadsheetId: XIAMEN_ADMIN_SHEET_ID, requestBody: { requests: adminPlan.requests } });
   } catch {
     throw new Error(`거래처용은 동기화 완료됐지만 하문 관리자용 동기화에 실패했습니다. ${adminFailure}`);

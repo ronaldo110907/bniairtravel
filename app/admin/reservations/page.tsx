@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import * as XLSX from "xlsx-js-style";
 import PersonCard from "@/components/PersonCard";
@@ -60,6 +60,150 @@ type Partner = {
   phone: string | null;
   mobile: string | null;
 };
+
+function ReservationHeader({ onAdd, onRefresh, loading }: {
+  onAdd: () => void;
+  onRefresh: () => void;
+  loading: boolean;
+}) {
+  const header = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setCompact(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  function actions(small: boolean) {
+    const size = small ? "px-2 py-2 text-xs sm:px-4 sm:text-sm" : "px-5 py-3 text-sm";
+    return (
+      <div className="flex shrink-0 gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={onAdd}
+          className={`rounded-xl bg-blue-600 font-bold text-white transition hover:bg-blue-700 ${size}`}
+        >
+          ➕ 예약 등록
+        </button>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={onRefresh}
+          className={`rounded-xl border border-gray-200 bg-white font-bold text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:opacity-60 ${size}`}
+        >
+          {loading ? "갱신 중…" : "🔄 새로고침"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div ref={header} className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0f172a] text-xl text-white">
+            ✈
+          </div>
+          <div>
+            <h1 className="text-3xl font-black tracking-tight text-gray-900">예약 관리 센터</h1>
+            <p className="mt-1 text-sm text-gray-500">
+              청주공항 출발 여행상품 예약 및 상담 관리 시스템
+            </p>
+          </div>
+        </div>
+        {actions(false)}
+      </div>
+      {compact && (
+        <div className="fixed inset-x-0 top-0 z-30 bg-white shadow-md print:hidden">
+          <div className="mx-auto flex h-[60px] max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-7 lg:px-10">
+            <span className="truncate text-sm font-black text-gray-900 sm:text-lg">
+              <span className="hidden sm:inline">✈ </span>예약 관리 센터
+            </span>
+            {actions(true)}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function PartnerNameInput({
+  partners, value, onChange, onSelect, className,
+}: {
+  partners: Partner[];
+  value: string;
+  onChange: (name: string) => void;
+  onSelect: (partner: Partner) => void;
+  className: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const query = value.replace(/\s/g, "").toLowerCase();
+  const matches = open && query
+    ? partners.filter(partner =>
+        partner.name.replace(/\s/g, "").toLowerCase().includes(query),
+      ).slice(0, 10)
+    : [];
+
+  return (
+    <div
+      className="relative"
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={event => {
+        if (event.key === "Escape" && matches.length) {
+          event.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <input
+        type="text"
+        aria-label="예약자명 또는 거래처명"
+        value={value}
+        onFocus={() => setOpen(true)}
+        onChange={event => {
+          onChange(event.target.value);
+          setOpen(true);
+        }}
+        className={className}
+        placeholder="예약자명 또는 거래처명을 입력하세요."
+        autoComplete="off"
+      />
+      {matches.length > 0 && (
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-xl border bg-white shadow-lg">
+          {matches.map(partner => (
+            <button
+              key={partner.id}
+              type="button"
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => {
+                onSelect(partner);
+                setOpen(false);
+              }}
+              className="flex w-full items-center justify-between border-b px-4 py-3 text-left last:border-b-0 hover:bg-blue-50 focus:bg-blue-50"
+            >
+              <div>
+                <div className="font-semibold text-gray-900">🏢 {partner.name}</div>
+                <div className="mt-1 space-y-0.5 text-xs text-gray-500">
+                  {partner.phone && <div>☎ {partner.phone}</div>}
+                  {partner.mobile && <div>📱 {partner.mobile}</div>}
+                  {!partner.phone && !partner.mobile && <div>등록된 연락처 없음</div>}
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-blue-600">선택</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 type Reservation = {
   people_count?: number | null;
@@ -442,7 +586,6 @@ const bulkReduction = useMemo(() => {
   const [departures, setDepartures] = useState<Departure[]>([]);
 
   const [partners, setPartners] = useState<Partner[]>([]);
-  const [showPartnerSuggestions, setShowPartnerSuggestions] = useState(false);
 
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
@@ -2707,6 +2850,7 @@ void loadPaymentStatuses(
   }
 
   async function openDetail(item: Reservation) {
+    setIsEditingCustomer(false);
     setEditPerson(null);
     setFailedPassportPreview(null);
     setSelected(item);
@@ -2920,7 +3064,7 @@ function resetFilters() {
     }
   }
 
-  if (loading) {
+  if (loading && list.length === 0) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-100">
         <div className="rounded-xl bg-white px-8 py-6 text-gray-600 shadow">
@@ -2933,58 +3077,11 @@ function resetFilters() {
   return (
     <div className="min-h-screen bg-[#f5f7fb]">
       <div className="mx-auto max-w-[1600px] p-5 sm:p-7 lg:p-10">
-        {/* HEADER */}
-        <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0f172a] text-xl text-white">
-                ✈
-              </div>
-
-              <div>
-                <h1 className="text-3xl font-black tracking-tight text-gray-900">
-                  예약 관리 센터
-                </h1>
-
-                <p className="mt-1 text-sm text-gray-500">
-                  청주공항 출발 여행상품 예약 및 상담 관리 시스템
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex gap-3">
-            <button
-              onClick={() => setIsAddModalOpen(true)}
-              className="
-    rounded-xl
-    bg-blue-600
-    px-5
-    py-3
-    text-sm
-    font-bold
-    text-white
-    transition
-    hover:bg-blue-700
-  "
-            >
-              ➕ 예약 등록
-            </button>
-            <button
-              type="button"
-              onClick={() => void loadReservations()}
-              className="
-          rounded-xl border border-gray-200 
-          bg-white px-5 py-3
-          text-sm font-bold text-gray-700
-          shadow-sm transition
-          hover:bg-gray-50
-          "
-            >
-              🔄 새로고침
-            </button>
-          </div>
-        </div>
+        <ReservationHeader
+          loading={loading}
+          onAdd={() => setIsAddModalOpen(true)}
+          onRefresh={() => void loadReservations()}
+        />
 
         <div className="mb-7 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="이번 달 접수" value={stats.total} />
@@ -3472,7 +3569,7 @@ function resetFilters() {
       </div>
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl bg-white p-6">
             <div className="flex items-center justify-between border-b p-6">
               <h2 className="text-xl font-bold">예약 등록</h2>
 
@@ -3490,92 +3587,18 @@ function resetFilters() {
                   예약자명
                 </label>
 
-                <input
-                  type="text"
+                <PartnerNameInput
+                  partners={partners}
                   value={newReservation.name}
-                  onFocus={() => {
-                    if (newReservation.name.trim()) {
-                      setShowPartnerSuggestions(true);
-                    }
-                  }}
-                  onChange={(e) => {
-                    const value = e.target.value;
-
-                    setNewReservation({
-                      ...newReservation,
-                      name: value,
-                    });
-
-                    setShowPartnerSuggestions(value.trim().length > 0);
-                  }}
-                  onBlur={() => {
-                    setTimeout(() => {
-                      setShowPartnerSuggestions(false);
-                    }, 150);
-                  }}
+                  onChange={name => setNewReservation(prev => ({ ...prev, name }))}
+                  onSelect={partner => setNewReservation(prev => ({
+                    ...prev,
+                    name: partner.name,
+                    phone: partner.phone ?? "",
+                    mobile: partner.mobile ?? "",
+                  }))}
                   className="w-full rounded-xl border px-4 py-3"
-                  placeholder="예약자명 또는 거래처명을 입력하세요."
-                  autoComplete="off"
                 />
-
-                {showPartnerSuggestions &&
-                  newReservation.name.trim() &&
-                  partners.filter((partner) =>
-                    partner.name
-                      .toLowerCase()
-                      .includes(newReservation.name.trim().toLowerCase()),
-                  ).length > 0 && (
-                    <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-xl border bg-white shadow-lg">
-                      {partners
-                        .filter((partner) =>
-                          partner.name
-                            .toLowerCase()
-                            .includes(newReservation.name.trim().toLowerCase()),
-                        )
-                        .slice(0, 10)
-                        .map((partner) => (
-                          <button
-                            key={partner.id}
-                            type="button"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-
-                              setNewReservation({
-                                ...newReservation,
-                                name: partner.name,
-                                phone: partner.phone ?? "",
-                                mobile: partner.mobile ?? "",
-                              });
-
-                              setShowPartnerSuggestions(false);
-                            }}
-                            className="flex w-full items-center justify-between border-b px-4 py-3 text-left last:border-b-0 hover:bg-blue-50"
-                          >
-                            <div>
-                              <div className="font-semibold text-gray-900">
-                                🏢 {partner.name}
-                              </div>
-
-                              <div className="mt-1 space-y-0.5 text-xs text-gray-500">
-                                {partner.phone && <div>☎ {partner.phone}</div>}
-
-                                {partner.mobile && (
-                                  <div>📱 {partner.mobile}</div>
-                                )}
-
-                                {!partner.phone && !partner.mobile && (
-                                  <div>등록된 연락처 없음</div>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="text-xs font-semibold text-blue-600">
-                              선택
-                            </div>
-                          </button>
-                        ))}
-                    </div>
-                  )}
               </div>
 
               <div>
@@ -4146,6 +4169,7 @@ function resetFilters() {
                     type="button"
                     onClick={() => {
                       setEditCustomerName(selected.name ?? "");
+                      void loadPartners();
                       setEditCustomerPhone(selected.phone ?? "");
                       setEditCustomerMobile(selected.mobile ?? "");
                       setIsEditingCustomer(true);
@@ -4161,10 +4185,15 @@ function resetFilters() {
                     <>
                       <div>
                         <div className="mb-1 text-xs text-gray-500">예약자</div>
-                        <input
-                          type="text"
+                        <PartnerNameInput
+                          partners={partners}
                           value={editCustomerName}
-                          onChange={(e) => setEditCustomerName(e.target.value)}
+                          onChange={setEditCustomerName}
+                          onSelect={partner => {
+                            setEditCustomerName(partner.name);
+                            setEditCustomerPhone(partner.phone ?? "");
+                            setEditCustomerMobile(partner.mobile ?? "");
+                          }}
                           className="w-full rounded-lg border bg-white px-3 py-2 font-semibold"
                         />
                       </div>

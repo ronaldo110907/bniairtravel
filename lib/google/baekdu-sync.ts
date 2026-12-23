@@ -1,3 +1,5 @@
+import { flightInfo } from "../../data/baekdu";
+import { flightHeader } from "./flight-header";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { sheets_v4 } from "googleapis";
 import { getGoogleSheetsClient } from "./sheets";
@@ -664,6 +666,8 @@ export async function syncBaekduSeats(
   }
 
   const adminPlan = withPastDepartures(admin, s => buildBaekduAdminSyncRequests(departures, reservations, s), 11);
+  plan.requests.push(...flightHeader(sheet, flightInfo, "horizontal"));
+  adminPlan.requests.push(...flightHeader(admin, flightInfo, "admin"));
 
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId,

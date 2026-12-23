@@ -100,7 +100,11 @@ export default async function Baekdu2027Page() {
       {Number(product.price_from) > 0 && <PriceCard product={product} />}
       <img src="https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/destinations/baekdu/baekdumap.PNG" alt="백두산 관광지도" className="mx-auto my-12 w-full max-w-6xl rounded-[36px] px-4" />
       <div className="mx-auto max-w-6xl px-4">
-        <p className="rounded-xl bg-white p-5 text-sm leading-7">청주공항 미팅 08:50 · ZE831 청주 11:20 → 연길 12:45<br />ZE832 연길 13:45 → 청주 18:05 (현지시간 기준)</p>
+        <p className="rounded-xl bg-white p-5 text-sm leading-7">
+          청주공항 미팅 08:50 · {flightInfo.outbound.flight} {flightInfo.outbound.from} {flightInfo.outbound.departure} → {flightInfo.outbound.to} {flightInfo.outbound.arrival}
+          <br />
+          {flightInfo.inbound.flight} {flightInfo.inbound.from} {flightInfo.inbound.departure} → {flightInfo.inbound.to} {flightInfo.inbound.arrival} (현지시간 기준)
+        </p>
         <Timeline customTabs={baekdu2027Courses} description="3박4일과 두 가지 4박5일 코스를 선택해 상세 일정을 확인하세요." mealBaseUrl={mealBaseUrl} mealImages={mealImages} flightInfo={flightInfo} />
       </div>
       {galleryProduct && <GallerySlider product={galleryProduct} />}
