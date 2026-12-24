@@ -44,12 +44,6 @@ export default async function AdminPage() {
     )
     .in("departure_id", departureIds);
 
-  const startOfWeek = new Date(now);
-  startOfWeek.setDate(now.getDate() - now.getDay());
-
-  const endOfWeek = new Date(startOfWeek);
-  endOfWeek.setDate(startOfWeek.getDate() + 6);
-
   const formatKoreanDate = (date: Date) =>
     new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Seoul",
@@ -58,30 +52,25 @@ export default async function AdminPage() {
       day: "2-digit",
     }).format(date);
 
-  const weekStart = formatKoreanDate(startOfWeek);
-  const weekEnd = formatKoreanDate(endOfWeek);
   const upcomingEndDate = new Date(now);
   upcomingEndDate.setDate(upcomingEndDate.getDate() + 14);
 
   const upcomingEnd = formatKoreanDate(upcomingEndDate);
 
-  const { data: weekDepartures } = await supabase
+  const { data: upcomingDepartures } = await supabase
     .from("departures")
-    .select(
-      `
-    *,
-    products(title)
-  `,
-    )
+    .select("id, departure_date, variant, course, products(title)")
     .gte("departure_date", today)
-    .lte("departure_date", weekEnd)
-    .order("departure_date");
+    .lte("departure_date", upcomingEnd)
+    .order("departure_date")
+    .order("variant");
 
   const { data: upcomingReservations } = await supabase
     .from("reservations")
     .select(
       `
     id,
+    departure_id,
     name,
     product,
     departure_date,
@@ -218,41 +207,26 @@ export default async function AdminPage() {
 
       const missingCount = Math.max(0, expectedCount - completedCount);
 
-      const todayParts = today.split("-").map(Number);
-      const departureParts = reservation.departure_date.split("-").map(Number);
-
-      const todayUtc = Date.UTC(
-        todayParts[0],
-        todayParts[1] - 1,
-        todayParts[2],
-      );
-
-      const departureUtc = Date.UTC(
-        departureParts[0],
-        departureParts[1] - 1,
-        departureParts[2],
-      );
-
-      const dDay = Math.round(
-        (departureUtc - todayUtc) / (1000 * 60 * 60 * 24),
-      );
-
       return {
         ...reservation,
         expectedCount,
         completedCount,
         missingCount,
-        dDay,
       };
     },
   );
-  const upcomingByDate = new Map<string, typeof upcomingSummary>();
-  for (const reservation of upcomingSummary) {
-    const date = reservation.departure_date;
-    const group = upcomingByDate.get(date);
-    if (group) group.push(reservation);
-    else upcomingByDate.set(date, [reservation]);
-  }
+  const departuresInRange = (upcomingDepartures ?? []).map((departure) => {
+    const product = Array.isArray(departure.products)
+      ? departure.products[0]
+      : departure.products;
+    const title = product?.title || departure.variant || "상품명 미등록";
+    const label = [...new Set([title, departure.variant, departure.course].filter(Boolean))].join(" · ");
+    return { ...departure, title, label };
+  });
+  const upcomingDates = [...new Set([
+    ...upcomingSummary.map((item) => item.departure_date),
+    ...departuresInRange.map((item) => item.departure_date),
+  ])].sort();
 
   // 출발 전 미처리 업무 브리핑
   let briefingItems: Awaited<
@@ -372,112 +346,96 @@ export default async function AdminPage() {
           </div>
         </div>
 
-        <div className="rounded-xl bg-white p-6 shadow">
-          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <h2 className="text-xl font-bold">📌 이번주 출발</h2>
+        <div className="rounded-xl border border-orange-200 bg-white p-6 shadow">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-xl font-bold">⏰ 출발 임박 예약</h2>
 
-            <p className="text-sm text-gray-500">
-              ※ 출발 항목 클릭 시 정산 페이지로 이동합니다. 예약 상세는{" "}
-              <strong className="text-gray-700">예약관리</strong>에서
-              확인해주세요.
-            </p>
-          </div>
-          <div className="rounded-xl border border-orange-200 bg-white p-6 shadow">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold">⏰ 출발 임박 예약</h2>
-
-                <p className="mt-1 text-sm text-gray-500">
-                  오늘부터 14일 이내 출발 예약입니다. 날짜를 누르면 예약별 명단 현황을 볼 수 있습니다.
-                </p>
-              </div>
-
-              <div className="rounded-full bg-orange-100 px-4 py-2 text-sm font-bold text-orange-700">
-                {upcomingSummary.length}건
-              </div>
+              <p className="mt-1 text-sm text-gray-500">
+                오늘부터 14일 이내 출발 예약입니다. 날짜를 펼치면 상품별 정산과 예약별 명단을 확인할 수 있습니다.
+              </p>
             </div>
 
-            {upcomingSummary.length > 0 ? (
-              <div className="space-y-2">
-                {Array.from(upcomingByDate, ([date, bookings]) => {
-                  const { dDay } = bookings[0];
-                  const people = bookings.reduce((sum, item) => sum + item.expectedCount, 0);
-                  const missing = bookings.reduce((sum, item) => sum + item.missingCount, 0);
-                  const products = [...new Set(bookings.map(item => item.product).filter(Boolean))];
-                  const weekday = "일월화수목금토"[new Date(date).getUTCDay()];
-                  return (
-                    <details key={date} className="group overflow-hidden rounded-xl border border-gray-200">
-                      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-2 bg-gray-50 px-3 py-3 text-sm hover:bg-blue-50 focus-visible:outline-offset-[-2px] sm:px-4 [&::-webkit-details-marker]:hidden">
-                        <span className="flex items-center gap-2 font-bold text-gray-900">
-                          <span aria-hidden="true" className="text-xs text-blue-700 group-open:rotate-90">▶</span>
-                          {date} ({weekday})
-                        </span>
-                        <span className={`rounded-full px-2 py-1 text-xs font-bold ${
-                          dDay === 0 ? "bg-red-100 text-red-700" : dDay <= 3
-                            ? "bg-orange-100 text-orange-700" : "bg-blue-100 text-blue-700"
-                        }`}>
-                          {dDay === 0 ? "D-DAY" : `D-${dDay}`}
-                        </span>
-                        <span className="min-w-0 flex-auto break-words text-gray-600">
-                          {products.join(" · ")}
-                        </span>
-                        <span className="font-semibold text-gray-700">예약 {bookings.length}건 · 총 {people}명</span>
-                        <span className={`rounded-full px-3 py-1 text-xs font-bold ${
-                          missing ? "bg-amber-100 text-red-700" : "bg-emerald-100 text-emerald-700"
-                        }`}>
-                          {missing ? `명단 ${missing}명 미입력` : "명단 완료"}
-                        </span>
-                      </summary>
-                      {bookings.map(reservation => (
-                        <Link
-                          key={reservation.id}
-                          href={`/admin/reservations?id=${reservation.id}`}
-                          className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-3 text-sm hover:bg-orange-50 sm:pl-9"
-                        >
-                          <span className="font-bold">✈ {reservation.product}</span>
-                          <span className="flex-auto text-gray-700">{reservation.name} · {reservation.expectedCount}명</span>
-                          <span className={reservation.missingCount ? "text-amber-700" : "text-emerald-700"}>
-                            명단 {reservation.completedCount}/{reservation.expectedCount}
-                          </span>
-                          {reservation.missingCount > 0 && (
-                            <span className="font-semibold text-red-600">{reservation.missingCount}명 미입력</span>
-                          )}
-                        </Link>
-                      ))}
-                    </details>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="rounded-xl bg-gray-50 p-8 text-center text-sm text-gray-400">
-                ✈️ 14일 이내 출발 예정 예약이 없습니다.
-              </div>
-            )}
+            <div className="rounded-full bg-orange-100 px-4 py-2 text-sm font-bold text-orange-700">
+              {upcomingSummary.length}건
+            </div>
           </div>
-          <div className="mt-4">
-            {weekDepartures && weekDepartures.length > 0 ? (
-              weekDepartures.map((departure) => (
-                <div key={departure.id} className="mb-3 rounded-lg border p-3">
-                  <Link
-                    href={`/admin/departures/${departure.id}`}
-                    className="block rounded-lg transition hover:bg-blue-50"
-                  >
-                    <div className="font-semibold">
-                      🧳 {departure.products?.title}
-                    </div>
 
-                    <div className="text-sm text-gray-500">
-                      {departure.departure_date}
-                    </div>
-                  </Link>
-                </div>
-              ))
-            ) : (
-              <div className="text-sm text-gray-400">
-                ✈️ 이번주 출발 일정이 없습니다.
-              </div>
-            )}
-          </div>
+          {upcomingDates.length > 0 ? (
+            <div className="space-y-2">
+              {upcomingDates.map((date) => {
+                const bookings = upcomingSummary.filter((item) => item.departure_date === date);
+                const trips = departuresInRange.filter((item) => item.departure_date === date);
+                const dDay = Math.round((Date.parse(date) - Date.parse(today)) / 86400000);
+                const people = bookings.reduce((sum, item) => sum + item.expectedCount, 0);
+                const missing = bookings.reduce((sum, item) => sum + item.missingCount, 0);
+                const products = [...new Set([
+                  ...trips.map((trip) => trip.title),
+                  ...bookings.filter((item) => !trips.some((trip) => trip.id === item.departure_id))
+                    .map((item) => item.product).filter(Boolean),
+                ])];
+                const weekday = "일월화수목금토"[new Date(date).getUTCDay()];
+                return (
+                  <details key={date} className="group overflow-hidden rounded-xl border border-gray-200">
+                    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-2 bg-gray-50 px-3 py-3 text-sm hover:bg-blue-50 focus-visible:outline-offset-[-2px] sm:px-4 [&::-webkit-details-marker]:hidden">
+                      <span className="flex items-center gap-2 font-bold text-gray-900">
+                        <span aria-hidden="true" className="text-xs text-blue-700 group-open:rotate-90">▶</span>
+                        {date} ({weekday})
+                      </span>
+                      <span className={`rounded-full px-2 py-1 text-xs font-bold ${
+                        dDay === 0 ? "bg-red-100 text-red-700" : dDay <= 3
+                          ? "bg-orange-100 text-orange-700" : "bg-blue-100 text-blue-700"
+                      }`}>
+                        {dDay === 0 ? "D-DAY" : `D-${dDay}`}
+                      </span>
+                      <span className="min-w-0 flex-auto break-words text-gray-600">
+                        {products.join(" · ")}
+                      </span>
+                      <span className="font-semibold text-gray-700">예약 {bookings.length}건 · 총 {people}명</span>
+                      <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+                        !bookings.length ? "bg-gray-100 text-gray-600" : missing ? "bg-amber-100 text-red-700" : "bg-emerald-100 text-emerald-700"
+                      }`}>
+                        {!bookings.length ? "예약 없음" : missing ? `명단 ${missing}명 미입력` : "명단 완료"}
+                      </span>
+                    </summary>
+                    {trips.length > 0 && (
+                      <div className="flex flex-wrap gap-2 border-t border-gray-100 px-4 py-3 sm:pl-9">
+                        {trips.map((trip) => (
+                          <Link
+                            key={trip.id}
+                            href={`/admin/departures/${trip.id}`}
+                            className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100"
+                          >
+                            {trip.label} · 💰 정산 바로가기
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                    {bookings.map(reservation => (
+                      <Link
+                        key={reservation.id}
+                        href={`/admin/reservations?id=${reservation.id}`}
+                        className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-3 text-sm hover:bg-orange-50 sm:pl-9"
+                      >
+                        <span className="font-bold">✈ {trips.find((trip) => trip.id === reservation.departure_id)?.label ?? reservation.product}</span>
+                        <span className="flex-auto text-gray-700">{reservation.name} · {reservation.expectedCount}명</span>
+                        <span className={reservation.missingCount ? "text-amber-700" : "text-emerald-700"}>
+                          명단 {reservation.completedCount}/{reservation.expectedCount}
+                        </span>
+                        {reservation.missingCount > 0 && (
+                          <span className="font-semibold text-red-600">{reservation.missingCount}명 미입력</span>
+                        )}
+                      </Link>
+                    ))}
+                  </details>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-xl bg-gray-50 p-8 text-center text-sm text-gray-400">
+              ✈️ 14일 이내 출발 일정이 없습니다.
+            </div>
+          )}
         </div>
 
         <div className="mt-6 grid gap-4 xl:grid-cols-[1fr_1fr_2fr]">
