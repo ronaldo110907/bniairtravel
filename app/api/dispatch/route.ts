@@ -1,3 +1,5 @@
+import { dispatchSchedule } from "@/lib/dispatchSchedule";
+import { flightInfo as zhangjiajie2027FlightInfo } from "@/data/zhangjiajie-2027";
 import { getAdminUser, unauthorized } from "@/lib/auth/server";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
@@ -7,6 +9,8 @@ import { fillDispatchRoster } from "@/lib/dispatchRoster";
 import { flightInfo as zhangjiajieFlightInfo } from "@/data/zhangjiajie";
 import { flightInfo as baekduFlightInfo } from "@/data/baekdu";
 import { flightInfo as xiamenFlightInfo } from "@/data/xiamen";
+import { flightInfo as guilinFlightInfo } from "@/data/guilin";
+import { flightInfo as phuquocFlightInfo } from "@/data/phuquoc";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -160,7 +164,17 @@ export async function GET(request: Request) {
     const departureDate =
       departure?.departure_date || firstReservation?.departure_date || "";
 
-    const course = departure?.course || "";
+    // 예약별 정산에서 내려받을 때는 예약 ID만 전달된다.
+    let scheduleDeparture = departure;
+    if (!departureId && reservations?.length === 1 && firstReservation?.departure_id) {
+      const { data, error } = await supabase
+        .from("departures")
+        .select("course, departure_date, products(slug)")
+        .eq("id", firstReservation.departure_id)
+        .maybeSingle();
+      if (error) throw error;
+      scheduleDeparture = data;
+    }
     const includedReservationIds = new Set(
       (reservations ?? []).map((reservation: any) => String(reservation.id)),
     );
@@ -200,43 +214,6 @@ export async function GET(request: Request) {
       };
     });
 
-    function formatTravelPeriod(departureDate: string, course?: string) {
-      if (!departureDate) return "";
-
-      const datePart = departureDate.slice(0, 10);
-      const [year, month, day] = datePart.split("-").map(Number);
-
-      const start = new Date(year, month - 1, day, 12);
-      const week = ["일", "월", "화", "수", "목", "금", "토"];
-
-      const format = (date: Date) =>
-        `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}(${week[date.getDay()]})`;
-
-      if (!course) return format(start);
-
-      const normalized = course.toUpperCase().replace(/\s/g, "");
-
-      const match =
-        normalized.match(/(\d+)N(\d+)D/) ?? normalized.match(/(\d+)박(\d+)일/);
-
-      // 여행기간을 확인할 수 없으면 임의로 3박 4일을 만들지 않음
-      if (!match) {
-        return `${format(start)} (여행기간 확인 필요)`;
-      }
-
-      const nights = Number(match[1]);
-      const days = Number(match[2]);
-
-      if (nights < 1 || days <= nights || days > 30) {
-        return `${format(start)} (여행기간 확인 필요)`;
-      }
-
-      const end = new Date(start);
-      end.setDate(end.getDate() + days - 1);
-
-      return `${format(start)} ~ ${format(end)} ${nights}박 ${days}일`;
-    }
-
     // 템플릿 읽기
     const workbook = new ExcelJS.Workbook();
 
@@ -256,11 +233,24 @@ export async function GET(request: Request) {
     }
     let flightInfo = null;
 
-    switch (departure?.products?.slug) {
+    switch (scheduleDeparture?.products?.slug) {
+      case "guilin":
+        flightInfo = guilinFlightInfo;
+        break;
+
+      case "phuquoc":
+        flightInfo = phuquocFlightInfo;
+        break;
+
+      case "zhangjiajie-2027":
+        flightInfo = zhangjiajie2027FlightInfo;
+        break;
+
       case "zhangjiajie":
         flightInfo = zhangjiajieFlightInfo;
         break;
 
+      case "baekdu-2027":
       case "baekdu":
         flightInfo = baekduFlightInfo;
         break;
@@ -269,20 +259,18 @@ export async function GET(request: Request) {
         flightInfo = xiamenFlightInfo;
         break;
     }
-    sheet.getCell("A1").value = `■ 여행기간 : ${formatTravelPeriod(
-      departureDate,
-      course,
-    )}`;
+    const { period, schedule } = dispatchSchedule(
+      scheduleDeparture?.departure_date || departureDate,
+      scheduleDeparture?.course || "",
+      flightInfo,
+    );
+    sheet.getCell("A1").value = `■ 여행기간 : ${period}`;
 
     sheet.getCell("A2").value = `■ 피켓명 : ${productName}`;
 
     sheet.getCell("A3").value = `■ 인원 : ${rows.length}명 ${productName}`;
 
-    sheet.getCell("A5").value = flightInfo
-      ? `■ 스케줄 :
-출발 : ${flightInfo.outbound.flight} ${flightInfo.outbound.from} ${flightInfo.outbound.departure} → ${flightInfo.outbound.to} ${flightInfo.outbound.arrival}
-귀국 : ${flightInfo.inbound.flight} ${flightInfo.inbound.from} ${flightInfo.inbound.departure} → ${flightInfo.inbound.to} ${flightInfo.inbound.arrival}`
-      : "";
+    sheet.getCell("A5").value = schedule;
 
     sheet.getCell("A5").alignment = {
       vertical: "top",
