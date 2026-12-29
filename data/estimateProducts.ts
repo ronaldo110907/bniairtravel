@@ -1,5 +1,5 @@
 import type { ItineraryItem } from "@/data/xiamen";
-import { baekdu2027Courses, includes as baekdu2027Includes, excludes as baekdu2027Excludes, baekdu2027Notice } from "@/data/baekdu-2027";
+import { baekdu2027Courses, includes as baekdu2027Includes, courseExcludes, baekdu2027Notice } from "@/data/baekdu-2027";
 
 import {
   itineraryValue3N5D,
@@ -170,8 +170,8 @@ export const estimateProducts: EstimateProductPreset[] = [
     productName: `청주출발 백두산 2027 ${course.label}`,
     travelPeriod: course.course,
     includes: listToText(baekdu2027Includes),
-    excludes: listToText(baekdu2027Excludes),
-    shopping: `${course.course === "3박4일" ? "2곳" : "3곳"}+농산물 (라텍스·콜라겐·침향·차·한약·동충하초 중)`,
+    excludes: listToText(courseExcludes(course.key)),
+    shopping: `2곳+농산물 (라텍스·콜라겐·침향·차·한약·동충하초 중)`,
     options: "노옵션",
     remarks: baekdu2027Notice,
     days: itineraryToDays(`baekdu-2027-${course.key}`, course.itinerary),

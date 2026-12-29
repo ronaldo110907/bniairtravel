@@ -37,11 +37,23 @@ const departures = [
   {id:'south', departure_date:'2027-06-01', course:'4박5일', variant:'남파·서파·북파',seat:30},
   {id:'sat', departure_date:'2027-06-05', course:'3박4일', variant:'서파·북파',seat:30},
 ];
-test('42 distinct departures follow the source; corrected August 17 is Tuesday',()=>{
-  assert.equal(dates.length,42);
-  assert.equal(new Set(dates.map(d=>d.date)).size,42);
-  for(const course of ['3박4일','4박5일']) assert.equal(dates.filter(d=>d.course===course).length,21);
-  for(const d of dates) assert.equal(new Date(`${d.date}T00:00:00Z`).getUTCDay(),d.course==='3박4일'?6:2);
+test('61 departures include summer flights and the last October departure',()=>{
+  assert.equal(dates.length,61);
+  assert.equal(new Set(dates.map(d=>d.date)).size,61);
+  assert.equal(dates.filter(d=>d.course==='3박4일').length,30);
+  assert.equal(dates.at(-1).date,'2027-10-26');
+  for(const d of dates) {
+    const summer=/^2027-0[78]-/.test(d.date);
+    const weekdays=d.course==='3박4일' ? (summer?[4,6]:[6]) : (summer?[0,2]:[2]);
+    assert(weekdays.includes(new Date(d.date).getUTCDay()));
+  }
+  for(const c of courses){
+    const south=c.key==='south4';
+    assert.equal(c.itinerary[0].schedule.includes('미인송공원'),!south);
+    assert.match(c.itinerary[south?2:1].schedule,/은도리마을/);
+    assert.match(c.itinerary[south?2:1].hotel,/파라다이스호텔/);
+    assert.doesNotMatch(JSON.stringify(c),/금수학|온천욕|수영복|5D 플라잉/);
+  }
   assert(dates.some(d=>d.date==='2027-08-17')); assert(!dates.some(d=>d.date==='2027-08-27'));
   assert.deepEqual(courses.map(c=>c.itinerary.length),[4,5,5]);
   assert(courses[2].itinerary[1].schedule.includes('36호'));

@@ -113,7 +113,8 @@ const galleryImages = (galleryFiles ?? [])
           {/* 기본 판매자료 */}
           {isBaekdu && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900">
-              상품가·출발일은 확정 전입니다. 홍보 포스터·PDF 일정표와 남파 코스 란호텔 사진은 준비 후 제공됩니다.
+              3박4일은 토요일, 4박5일은 화요일 출발하며 7~8월에는 목요일과 일요일도 운항합니다. 남파 포함 코스는 9월까지 운영합니다.
+              <br />예정 호텔은 이도백하 파라다이스호텔(준5성), 연길 국제호텔(5성), 남파 코스의 송강하 란호텔(준5성) 또는 동급입니다.
               {" "}<Link href="/baekdu-2027" className="font-semibold underline">세 가지 일정 및 출발일 보기 →</Link>
             </p>
           )}

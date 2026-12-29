@@ -1,4 +1,4 @@
-import { baekdu2027Courses, includes as baekdu2027Includes, excludes as baekdu2027Excludes } from "@/data/baekdu-2027";
+import { baekdu2027Courses, includes as baekdu2027Includes, courseHotels, courseExcludes } from "@/data/baekdu-2027";
 import { notFound } from "next/navigation";
 
 import {
@@ -165,8 +165,8 @@ const shareProducts: Record<string, ShareProduct> = {
     name: "백두산 2027", poster: "", flightInfo: baekduFlightInfo,
     courses: Object.fromEntries(baekdu2027Courses.map(item => [item.key, {
       name: item.label, itinerary: item.itinerary,
-      hotels: baekduHotels.map(hotel => ({ ...hotel, image: `https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/hotel/baekdu/${hotel.image}` })),
-      includes: baekdu2027Includes, excludes: baekdu2027Excludes,
+      hotels: courseHotels(item.key),
+      includes: baekdu2027Includes, excludes: courseExcludes(item.key),
     }])),
   },
   zhangjiajie: {

@@ -17,7 +17,7 @@ const destinations = [
   {
     title: "백두산 2027",
     subtitle: "DISCOVER CHINA",
-    period: "2027.06 ~ 2027.10 출발 예정 · 상품가 미정",
+    period: "2027.06.01 ~ 2027.10.26 출발",
     description: "천지를 마주하는 세 가지 여행. 3박4일과 두 가지 4박5일 코스.",
     image: "/images/baekdu/cover.jpg",
     href: "/baekdu-2027",

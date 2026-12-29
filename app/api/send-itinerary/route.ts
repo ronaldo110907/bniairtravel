@@ -1,4 +1,4 @@
-import { baekdu2027Courses, includes as baekdu2027Includes, excludes as baekdu2027Excludes } from "@/data/baekdu-2027";
+import { baekdu2027Courses, includes as baekdu2027Includes, courseHotels, courseExcludes } from "@/data/baekdu-2027";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import {
@@ -582,7 +582,8 @@ export async function POST(request: Request) {
     const selectedProduct =
   product === "baekdu-2027" ? {
     ...productData.baekdu, name: "백두산 2027", poster: "",
-    includes: baekdu2027Includes, excludes: baekdu2027Excludes,
+    hotels: courseHotels(selectedBaekdu2027.key),
+    includes: baekdu2027Includes, excludes: courseExcludes(selectedBaekdu2027.key),
     itinerary3: selectedBaekdu2027.itinerary, itinerary4: selectedBaekdu2027.itinerary,
   } : product === "baekdu"
     ? productData.baekdu

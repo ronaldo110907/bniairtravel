@@ -42,31 +42,33 @@ export default function HotelCard({
           {hotels.map((hotel) => (
             <div
               key={hotel.id}
-              className="group overflow-hidden rounded-[34px] border border-white/10 bg-white/5"
+              className={`group overflow-hidden rounded-[34px] border border-white/10 bg-white/5 ${hotel.image && hotels.filter(h => h.image).length === 1 && hotels.length === 3 ? "md:row-span-2 md:col-start-2 md:row-start-1" : ""}`}
             >
-              <div className="flex h-[300px] w-full overflow-hidden">
-                <img
-                  src={`${baseUrl}${hotel.image}`}
-                  alt={`${hotel.name} 호텔`}
-                  onClick={() => setSelectedImage(`${baseUrl}${hotel.image}`)}
-                  className={
-                    hotel.roomImage
-                      ? "h-full w-1/2 object-cover"
-                      : "h-full w-full object-cover"
-                  }
-                />
-
-                {hotel.roomImage && (
+              {hotel.image && (
+                <div className="flex h-[300px] w-full overflow-hidden">
                   <img
-                    src={`${baseUrl}${hotel.roomImage}`}
-                    alt={`${hotel.name} 객실`}
-                    onClick={() =>
-                      setSelectedImage(`${baseUrl}${hotel.roomImage}`)
+                    src={`${baseUrl}${hotel.image}`}
+                    alt={`${hotel.name} 호텔`}
+                    onClick={() => setSelectedImage(`${baseUrl}${hotel.image}`)}
+                    className={
+                      hotel.roomImage
+                        ? "h-full w-1/2 object-cover"
+                        : "h-full w-full object-cover"
                     }
-                    className="h-full w-1/2 object-cover"
                   />
-                )}
-              </div>
+
+                  {hotel.roomImage && (
+                    <img
+                      src={`${baseUrl}${hotel.roomImage}`}
+                      alt={`${hotel.name} 객실`}
+                      onClick={() =>
+                        setSelectedImage(`${baseUrl}${hotel.roomImage}`)
+                      }
+                      className="h-full w-1/2 object-cover"
+                    />
+                  )}
+                </div>
+              )}
 
               <div className="p-8">
                 <p className="mb-3 text-sm font-semibold text-[#c8a15a]">

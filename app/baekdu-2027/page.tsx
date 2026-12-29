@@ -17,16 +17,16 @@ import CTASection from "@/components/CTASection";
 import MobileBookingButton from "@/components/MobileBookingButton";
 import StickyBookingBar from "@/components/StickyBookingBar";
 import PriceCard from "@/components/PriceCard";
-import { faqs, hotels } from "@/data/baekdu";
+import { faqs } from "@/data/baekdu";
 import { supabase } from "@/lib/supabase";
-import { baekdu2027Courses, baekdu2027Document, baekdu2027Notice, flightInfo, mealBaseUrl, mealImages, includes, excludes, shopping } from "@/data/baekdu-2027";
+import { baekdu2027Hotels, baekdu2027Courses, baekdu2027Document, baekdu2027Notice, flightInfo, mealBaseUrl, mealImages, includes, excludes, shopping } from "@/data/baekdu-2027";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "2027 청주공항 출발 백두산 직항 전세기 여행 | BNI AIR TRAVEL",
 
   description:
-    "2027년 6월 1일부터 10월 25일까지 청주공항 출발 이스타항공 백두산 전세기 여행. 연길 직항, 3박4일·4박5일, 북파·서파·남파 3가지 코스의 상세 일정과 출발일별 좌석현황을 확인하세요.",
+    "2027년 6월 1일부터 10월 30일까지 청주공항 출발 이스타항공 백두산 전세기 여행. 연길 직항, 3박4일·4박5일, 북파·서파·남파 3가지 코스의 상세 일정과 출발일별 좌석현황을 확인하세요.",
 
   alternates: {
     canonical: "https://www.cjjbni.com/baekdu-2027",
@@ -54,7 +54,7 @@ const travelSchema = {
   "@type": "TouristTrip",
   name: "2027 청주공항 출발 백두산 직항 전세기 여행",
   description:
-    "이스타항공 연길 직항 전세기를 이용하는 백두산 여행. 2027년 6월 1일부터 10월 25일까지 운항하며, 3박4일 및 4박5일 북파·서파·남파 3가지 코스를 운영합니다.",
+    "이스타항공 연길 직항 전세기를 이용하는 백두산 여행. 2027년 6월 1일부터 10월 30일까지 운항하며, 3박4일 및 4박5일 북파·서파·남파 3가지 코스를 운영합니다.",
   url: "https://www.cjjbni.com/baekdu-2027",
   image: "https://www.cjjbni.com/images/baekdu/cover.jpg",
   touristType: "패키지 해외여행",
@@ -92,6 +92,7 @@ export default async function Baekdu2027Page() {
   product="백두산 2027"
   departure="청주공항"
   price="출발일 확인"
+  pdfFile="/files/baekdu-2027.pdf"
   hwpFile={baekdu2027Document}
   seatStatusUrl="https://docs.google.com/spreadsheets/d/1BfAxFSeHggt_YB98cl_4VW2xpwsPdMnW37km74cq28I/edit?gid=0#gid=0"
 />
@@ -108,18 +109,19 @@ export default async function Baekdu2027Page() {
         <Timeline customTabs={baekdu2027Courses} description="3박4일과 두 가지 4박5일 코스를 선택해 상세 일정을 확인하세요." mealBaseUrl={mealBaseUrl} mealImages={mealImages} flightInfo={flightInfo} />
       </div>
       {galleryProduct && <GallerySlider product={galleryProduct} />}
-      <HotelCard title="백두산 예정 호텔" description="코스별 일정표에 기재된 호텔 또는 동급으로 진행됩니다. 남파 코스의 송강하 란호텔 사진은 준비 중입니다."
+      <HotelCard title="백두산 예정 호텔" description="코스별 일정표에 기재된 호텔 또는 동급으로 진행됩니다."
         baseUrl="https://eqzrecpphisfqqqvsmjq.supabase.co/storage/v1/object/public/gallery/gallery/hotel/baekdu/"
-        hotels={hotels.map(hotel => ({ ...hotel, grade: hotel.id === 1 ? "준5성" : hotel.grade }))} />
+        hotels={baekdu2027Hotels} />
       <IncludedCard includes={includes} excludes={excludes} />
       <CancellationSection />
-      <div className="px-4"><ShoppingSection shopping={shopping} noticeText="3박4일은 2곳+농산물, 4박5일은 3곳+농산물을 방문합니다. 위 쇼핑센터 중 일정에 따라 방문하며, 구매는 고객님의 자율적인 선택입니다." /></div>
+      <div className="px-4"><ShoppingSection shopping={shopping} noticeText="전 코스 쇼핑센터 2곳과 농산물 매장을 방문합니다. 위 쇼핑센터 중 일정에 따라 방문하며, 구매는 고객님의 자율적인 선택입니다." /></div>
       <FAQSection faqs={faqs} />
       <PreparationSection />
       <section className="mx-auto max-w-6xl px-6 pb-14 text-sm leading-8">
         <h2 className="mb-4 text-2xl font-bold">예약 전 확인사항</h2>
         <p>최소 출발 8명 · 연합 패키지 기준 · 단독행사 및 노쇼핑은 별도 문의</p>
-        <p>쇼핑: 3박4일 2곳+농산물 / 4박5일 3곳+농산물 (라텍스·콜라겐·침향·차·한약·동충하초 중)</p>
+        <p>쇼핑: 전 코스 2곳+농산물 (라텍스·콜라겐·침향·차·한약·동충하초 중)</p>
+        <p>예약 후 3일 이내에 1인당 예약금 20만원을 입금하시면 예약이 확정됩니다. 전세기 특별약관이 적용됩니다.</p>
         <p>위탁수하물 15kg 1개 · 출발일 기준 여권 유효기간 6개월 이상</p>
         <p>호텔은 일정별 명시 호텔 또는 동급이며, 현지 사정으로 변경될 수 있습니다.</p>
         <p>{baekdu2027Notice}</p>

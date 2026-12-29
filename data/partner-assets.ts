@@ -54,6 +54,7 @@ export const baekdu2027Assets = {
       src: `${storageBaseUrl}/poster/baekdu2027.png`,
       description: "PNG 원본 이미지",
     },
+    { title: "PDF 일정표", src: "/files/baekdu-2027.pdf", description: "코스별 출발일·요금 및 상세 일정" },
     {
       title: "한글 일정표",
       src: "/files/baekdu-2027.hwpx",
@@ -67,11 +68,9 @@ export const baekdu2027Assets = {
     },
   ] satisfies PartnerAsset[],
   hotels: [
-    { title: "금수학호텔", src: `${storageBaseUrl}/gallery/hotel/baekdu/jinshuha.JPG`, grade: "준5성", description: "이도백하 · 온천 이용 시 수영복 지참 / 또는 동급" },
-    { title: "연길 국제호텔", src: `${storageBaseUrl}/gallery/hotel/baekdu/guoji.jpg`, grade: "", description: "연길 · 일정표 기준 호텔 또는 동급" },
+    { title: "연길 국제호텔", src: `${storageBaseUrl}/gallery/hotel/baekdu/guoji.jpg`, grade: "5성", description: "연길 · 일정표 기준 호텔 또는 동급" },
   ],
   hotelRooms: [
-    { title: "금수학호텔 객실", src: `${storageBaseUrl}/gallery/hotel/baekdu/jinshuharoom.JPG` },
     { title: "연길 국제호텔 객실", src: `${storageBaseUrl}/gallery/hotel/baekdu/guojiroom.jpg` },
   ],
   meals: [
