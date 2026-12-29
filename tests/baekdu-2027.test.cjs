@@ -51,6 +51,7 @@ test('61 departures include summer flights and the last October departure',()=>{
     const south=c.key==='south4';
     assert.equal(c.itinerary[0].schedule.includes('미인송공원'),!south);
     assert.match(c.itinerary[south?2:1].schedule,/은도리마을/);
+    assert.match(c.itinerary.at(-1).schedule,/호텔 조식 후\n▶연변 조선족자치구의 심장 \[진달래광장\]\n공항으로 이동/);
     assert.match(c.itinerary[south?2:1].hotel,/파라다이스호텔/);
     assert.doesNotMatch(JSON.stringify(c),/금수학|온천욕|수영복|5D 플라잉/);
   }
