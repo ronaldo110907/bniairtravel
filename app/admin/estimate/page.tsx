@@ -105,6 +105,22 @@ export default function EstimatePage() {
   const hwpxInputRef = useRef<HTMLInputElement>(null);
   const importingEstimateRef = useRef(false);
   const [isImportingPdf, setIsImportingPdf] = useState(false);
+  const [draggingEstimate, setDraggingEstimate] = useState(false);
+
+  useEffect(() => {
+    // 카드 옆에 놓아도 브라우저가 파일을 열어 작성 중인 견적이 사라지지 않게 한다.
+    function preventFileNavigation(event: DragEvent) {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      event.preventDefault();
+      if (event.type === "drop") setDraggingEstimate(false);
+    }
+    window.addEventListener("dragover", preventFileNavigation);
+    window.addEventListener("drop", preventFileNavigation);
+    return () => {
+      window.removeEventListener("dragover", preventFileNavigation);
+      window.removeEventListener("drop", preventFileNavigation);
+    };
+  }, []);
   const [isDownloadingHwpx, setIsDownloadingHwpx] = useState(false);
   const downloadingHwpxRef = useRef(false);
 
@@ -478,11 +494,19 @@ thead {
     );
   }
 
-  async function handlePdfFileChange(event: ChangeEvent<HTMLInputElement>) {
+  function handlePdfFileChange(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
     input.value = "";
-    if (!file || importingEstimateRef.current) return;
+    if (file) void importEstimateFile(file);
+  }
+
+  async function importEstimateFile(file: File) {
+    if (importingEstimateRef.current) return;
+    if (!/\.(pdf|hwpx|hwp)$/i.test(file.name)) {
+      alert("PDF 또는 한글(HWPX) 견적서를 선택해주세요.");
+      return;
+    }
 
     importingEstimateRef.current = true;
     setIsImportingPdf(true);
@@ -509,8 +533,6 @@ thead {
       console.error("견적서 불러오기 오류:", error);
       alert(error instanceof Error ? error.message : "견적서 불러오기에 실패했습니다.");
     } finally {
-      // 같은 파일도 다시 선택할 수 있도록 초기화
-      input.value = "";
       importingEstimateRef.current = false;
       setIsImportingPdf(false);
     }
@@ -582,15 +604,41 @@ thead {
           type="button"
           disabled={isImportingPdf}
           onClick={() => pdfInputRef.current?.click()}
-          className="rounded-2xl border border-violet-200 bg-violet-50 p-7 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:cursor-wait disabled:opacity-60"
+          onDragOver={event => {
+            if (!event.dataTransfer.types.includes("Files")) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+            setDraggingEstimate(true);
+          }}
+          onDragLeave={event => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setDraggingEstimate(false);
+            }
+          }}
+          onDrop={event => {
+            event.preventDefault();
+            setDraggingEstimate(false);
+            const files = event.dataTransfer.files;
+            if (isImportingPdf || !files.length) return;
+            if (files.length > 1) {
+              alert("견적서는 한 번에 한 파일씩 놓아주세요.");
+              return;
+            }
+            void importEstimateFile(files[0]);
+          }}
+          className={`rounded-2xl border p-7 text-left shadow-sm transition hover:shadow-md disabled:cursor-wait disabled:opacity-60 ${
+            draggingEstimate
+              ? "border-violet-600 bg-violet-100 ring-2 ring-violet-400"
+              : "border-violet-200 bg-violet-50 hover:-translate-y-0.5"
+          }`}
         >
           <div className="text-3xl">📂</div>
           <div className="mt-4 text-xl font-bold">
-            {isImportingPdf ? "견적서 읽는 중..." : "기존 견적서 불러오기"}
+            {isImportingPdf ? "견적서 읽는 중..." : draggingEstimate ? "여기에 견적서를 놓으세요" : "기존 견적서 불러오기"}
           </div>
           <div className="mt-2 text-sm leading-6 text-gray-500">
-            PDF·한글(HWPX)에서 일정과 포함·불포함사항을 불러옵니다.
-            <br />금액은 현재 입력값을 유지합니다.
+            <span className="font-semibold text-violet-700">PDF·한글(HWPX)을 끌어다 놓거나 클릭하세요.</span>
+            <br />일정과 포함·불포함사항을 불러오고 입력한 금액은 유지합니다.
           </div>
         </button>
       </div>

@@ -17,6 +17,7 @@ const mocks = {
 function add(file) {
   if (graph[file]) return file;
   let code = fs.readFileSync(file, 'utf8');
+  if (file.endsWith('.json')) code = 'module.exports=' + code;
   if (/\.tsx?$/.test(file)) code = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   graph[file] = {code, deps:{}};
   for (const match of code.matchAll(/require\(["']([^"']+)["']\)/g)) {
@@ -43,8 +44,23 @@ const server = http.createServer((req,res)=>{
   try {
     const page=await browser.newPage();
     const errors=[],dialogs=[];
-    page.on('pageerror',e=>errors.push(e.message));
+    page.on('pageerror',e=>{ console.error(e.message); errors.push(e.message); });
     let acceptImports=true;
+    async function dropEstimate(...files) {
+      const card=page.locator('button').filter({hasText:'끌어다 놓거나'});
+      const dataTransfer=await page.evaluateHandle(files=>{
+        const dt=new DataTransfer();
+        for(const {name,mimeType,data} of files) {
+          dt.items.add(new File([Uint8Array.from(atob(data), c=>c.charCodeAt(0))],name,{type:mimeType}));
+        }
+        return dt;
+      },files.map(f=>({...f,data:f.buffer.toString('base64'),buffer:undefined})));
+      await card.dispatchEvent('dragover',{dataTransfer});
+      await card.getByText('여기에 견적서를 놓으세요').waitFor({timeout:3000});
+      await card.dispatchEvent('drop',{dataTransfer});
+      await dataTransfer.dispose();
+      await card.getByText('기존 견적서 불러오기').waitFor({timeout:5000});
+    }
     page.on('dialog',async d=>{dialogs.push(d.message());if(d.type()==='confirm'&&acceptImports)await d.accept();else await d.dismiss();});
     for(const mode of ['등록 상품 불러오기','자유 견적 작성']){
       await page.goto(`http://127.0.0.1:${server.address().port}`);
@@ -74,6 +90,8 @@ const server = http.createServer((req,res)=>{
       await page.waitForFunction(()=>![...document.querySelectorAll('button')].some(b=>/읽는 중/.test(b.textContent)));
       assert.equal(await page.getByPlaceholder('예: 금수학호텔 ★★★★☆ 또는 동급').inputValue(),'취소 시 유지 호텔');
       acceptImports=true;
+      await dropEstimate(upload);
+      assert.equal(await page.getByPlaceholder('예: 금수학호텔 ★★★★☆ 또는 동급').inputValue(),'수정된 호텔 ★★★★');
       await page.getByRole('button',{name:'📄 A4 견적서 미리보기',exact:true}).click();
       assert.equal(await page.getByRole('button',{name:'한글 다운로드',exact:true}).count(),2);
       assert.equal(await page.getByRole('button',{name:'🖨️ 인쇄 / PDF 테스트',exact:true}).count(),1);
@@ -107,6 +125,15 @@ const server = http.createServer((req,res)=>{
     await page.waitForFunction(()=>document.querySelector('input[placeholder="예: [노팁/노옵션/품격] 연길/백두산 5일"]').value==='PDF 일정');
     assert.equal(await page.getByPlaceholder('항공 별도인 경우 비워두세요').inputValue(),'888000');
     assert.equal(await page.getByPlaceholder('거래처명 검색 또는 직접 입력').inputValue(),'유지할 수신처');
+    const pdf={name:'existing.PDF',mimeType:'application/pdf',buffer:Buffer.from('synthetic')};
+    await dropEstimate(pdf,pdf);
+    assert.match(dialogs.at(-1),/한 파일씩/);
+    await dropEstimate({...pdf,name:'bad.txt'});
+    assert.match(dialogs.at(-1),/HWPX/);
+    await page.getByPlaceholder('예: [노팁/노옵션/품격] 연길/백두산 5일').fill('다시 불러오기');
+    await dropEstimate(pdf);
+    assert.equal(await page.getByPlaceholder('예: [노팁/노옵션/품격] 연길/백두산 5일').inputValue(),'PDF 일정');
+    assert.equal(await page.getByPlaceholder('항공 별도인 경우 비워두세요').inputValue(),'888000');
     assert.deepEqual(errors,[]);
     console.log('PASS product/free download buttons, edited values, preview/PDF preservation and failure recovery');
   } finally {await browser.close();server.close();}
