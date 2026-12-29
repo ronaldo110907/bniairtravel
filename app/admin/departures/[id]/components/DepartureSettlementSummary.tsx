@@ -91,6 +91,8 @@ export default function DepartureSettlementSummary({
 
     const { totalPrice: sales, totalCost: expense, profit } = settlementAmounts({
       peopleCount, paidPeopleCount: paidPeople, unitPrice, airfare, landCost, otherCost,
+      guideFee: settlement?.guide_fee,
+      costItems: settlement?.other_cost_items,
     });
 
     return {
@@ -199,7 +201,9 @@ export default function DepartureSettlementSummary({
 
       <div className="mt-6 rounded-xl border bg-gray-50 p-5">
         <div className="flex items-center justify-between gap-4">
-          <div className="font-bold text-gray-900">🛡 여행자보험료</div>
+          <div className="font-bold text-gray-900">🛡 출발일 공통 보험료
+            <p className="text-xs font-normal text-gray-600">예약별 기타비용에 입력한 보험료는 제외하세요.</p>
+          </div>
 
           <div className="flex items-center gap-2">
             <input

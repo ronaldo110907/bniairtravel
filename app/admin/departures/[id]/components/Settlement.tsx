@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { downloadSettlementExcel } from "./downloadSettlementExcel";
 
-import { settlementAmounts } from "./settlementAmounts";
+import { settlementAmounts, readCostItems, type CostItem } from "./settlementAmounts";
 
 type Props = {
   onSaved?: () => void;
@@ -54,7 +54,8 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
   );
   const [airfares, setAirfares] = useState<Record<string, number>>({});
   const [landCosts, setLandCosts] = useState<Record<string, number>>({});
-  const [otherCosts, setOtherCosts] = useState<Record<string, number>>({});
+  const [costs, setCosts] = useState<Record<string, CostItem[]>>({});
+  const [guideFees, setGuideFees] = useState<Record<string, number | null>>({});
   const [paymentOpenId, setPaymentOpenId] = useState<string | null>(null);
 
   const [paymentDates, setPaymentDates] = useState<Record<string, string>>({});
@@ -157,7 +158,8 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
     const priceMap: Record<string, number> = {};
     const airfareMap: Record<string, number> = {};
     const landCostMap: Record<string, number> = {};
-    const otherCostMap: Record<string, number> = {};
+    const costMap: Record<string, CostItem[]> = {};
+    const feeMap: Record<string, number | null> = {};
     const idMap: Record<string, number> = {};
     const completedStatusMap: Record<string, boolean> = {};
 
@@ -165,7 +167,8 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
       priceMap[item.reservation_id] = item.unit_price || 0;
       airfareMap[item.reservation_id] = item.airfare || 0;
       landCostMap[item.reservation_id] = item.land_cost || 0;
-      otherCostMap[item.reservation_id] = item.other_cost || 0;
+      costMap[item.reservation_id] = readCostItems(item.other_cost_items, item.other_cost);
+      feeMap[item.reservation_id] = item.guide_fee ?? null;
       completedStatusMap[item.reservation_id] = item.is_completed || false;
       idMap[item.reservation_id] = item.id;
     });
@@ -173,7 +176,8 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
     setUnitPrices(priceMap);
     setAirfares(airfareMap);
     setLandCosts(landCostMap);
-    setOtherCosts(otherCostMap);
+    setCosts(costMap);
+    setGuideFees(feeMap);
     setCompletedMap(completedStatusMap);
     setSettlementIds(idMap);
   }
@@ -365,30 +369,33 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
       unitPrice: unitPrices[reservation.id] || 0,
       airfare: airfares[reservation.id] || 0,
       landCost: landCosts[reservation.id] || 0,
-      otherCost: otherCosts[reservation.id] || 0,
+      guideFee: guideFees[reservation.id] === undefined ? 0 : guideFees[reservation.id],
+      otherCost: 0,
+      costItems: costs[reservation.id] ?? [],
     });
   }
 
+  function settlementData(reservation: any) {
+    const id = reservation.id;
+    const amounts = amountsFor(reservation);
+    return {
+      reservation_id: id,
+      unit_price: unitPrices[id] || 0,
+      total_price: amounts.totalPrice,
+      airfare: airfares[id] || 0,
+      land_cost: landCosts[id] || 0,
+      guide_fee: amounts.guideCount > 0 && guideFees[id] !== null ? amounts.guideSales : null,
+      other_cost: amounts.extraTotal,
+      other_cost_items: costs[id] ?? [],
+      updated_at: new Date().toISOString(),
+    };
+  }
+
   async function saveSettlement(reservation: any) {
-    const unitPrice = unitPrices[reservation.id] || 0;
-    const { totalPrice } = amountsFor(reservation);
-
-    const airfare = airfares[reservation.id] || 0;
-    const landCost = landCosts[reservation.id] || 0;
-    const otherCost = otherCosts[reservation.id] || 0;
-
     const { data, error } = await supabase
       .from("reservation_settlements")
       .upsert(
-        {
-          reservation_id: reservation.id,
-          unit_price: unitPrice,
-          total_price: totalPrice,
-          airfare: airfare,
-          land_cost: landCost,
-          other_cost: otherCost,
-          updated_at: new Date().toISOString(),
-        },
+        settlementData(reservation),
         {
           onConflict: "reservation_id",
         },
@@ -574,20 +581,8 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
   async function toggleCompleted(reservation: any) {
     const nextCompleted = !completedMap[reservation.id];
 
-    const unitPrice = unitPrices[reservation.id] || 0;
-    const { totalPrice } = amountsFor(reservation);
-
     const { error } = await supabase.from("reservation_settlements").upsert(
-      {
-        reservation_id: reservation.id,
-        unit_price: unitPrice,
-        total_price: totalPrice,
-        airfare: airfares[reservation.id] || 0,
-        land_cost: landCosts[reservation.id] || 0,
-        other_cost: otherCosts[reservation.id] || 0,
-        is_completed: nextCompleted,
-        updated_at: new Date().toISOString(),
-      },
+      { ...settlementData(reservation), is_completed: nextCompleted },
       {
         onConflict: "reservation_id",
       },
@@ -618,6 +613,11 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
         ) : (
           reservations.map((reservation) => {
             const amounts = amountsFor(reservation);
+            const items = costs[reservation.id] ?? [];
+            const updateItems = (next: CostItem[]) =>
+              setCosts(prev => ({ ...prev, [reservation.id]: next }));
+            const invalid = items.some(item => !item.name.trim() || !Number.isSafeInteger(item.amount) || item.amount < 0)
+              || !Number.isSafeInteger(amounts.guideSales) || amounts.guideSales < 0;
             return (
             <div
               key={reservation.id}
@@ -695,13 +695,32 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
 
                       <div>
                         <div className="mb-1 text-xs text-gray-500">
-                          총 매출{amounts.guideCount > 0 && " (인솔자 항공료 포함)"}
+                          총 매출{amounts.guideCount > 0 && " (인솔자 경비 포함)"}
                         </div>
                         <div className="rounded-lg bg-blue-50 px-3 py-2 text-right font-bold text-blue-700">
                           {amounts.totalPrice.toLocaleString()}원
                         </div>
                       </div>
                     </div>
+                    {amounts.guideCount > 0 && (
+                      <div className="mt-3 grid items-end gap-3 sm:grid-cols-3">
+                        <label className="text-xs text-gray-600">
+                          <strong>인솔자 경비</strong> ({amounts.guideCount}명 합계 · 항공료 포함)
+                          <input type="number" min="0" step="1" placeholder="0"
+                            className="mt-1 w-full rounded-lg border px-3 py-2 text-right text-base text-gray-900"
+                            value={guideFees[reservation.id] === undefined ? "" : amounts.guideSales}
+                            onFocus={e => e.currentTarget.select()}
+                            onChange={e => setGuideFees({ ...guideFees, [reservation.id]: Number(e.target.value) })}
+                          />
+                        </label>
+                        <div className="text-sm text-gray-600 sm:col-span-2">
+                          {guideFees[reservation.id] === null && (
+                            <p className="font-semibold text-amber-700">기존 정산은 인솔자 항공료가 자동 적용됩니다. 직접 입력하면 해당 금액으로 대체됩니다.</p>
+                          )}
+                          상품가 {amounts.productSales.toLocaleString()}원 + 인솔자 경비 {amounts.guideSales.toLocaleString()}원
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* 정산자료 */}
@@ -1271,23 +1290,31 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
                       </div>
 
                       <div>
-                        <div className="mb-1 break-keep text-xs text-gray-600">
-                          <strong>기타비용</strong> (보험료 등 추가금 합계)
-                        </div>
-                        <input
-                          type="number"
-                          value={otherCosts[reservation.id] ?? ""}
-                          onChange={(e) =>
-                            setOtherCosts((prev) => ({
-                              ...prev,
-                              [reservation.id]: Number(e.target.value),
-                            }))
-                          }
-                          placeholder="0"
-                          className="w-full rounded-lg border px-3 py-2 text-right"
-                        />
+                        <div className="mb-1 text-xs font-semibold text-gray-600">기타비용 합계</div>
+                        <div className="rounded-lg bg-gray-100 px-3 py-2 text-right font-semibold">{amounts.extraTotal.toLocaleString()}원</div>
                       </div>
-                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-xl border border-gray-200 p-3 sm:col-span-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <strong className="text-sm">기타비용 내역</strong>
+                          <button type="button" className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white"
+                            onClick={() => updateItems([...items, { name: "", amount: 0 }])}>+ 기타비용 추가</button>
+                        </div>
+                        {items.map((item, i) => (
+                          <div key={i} className="mt-2 grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+                            <input aria-label={`기타비용 ${i + 1} 항목명`} placeholder="커미션, 보험료, 공항수송 등"
+                              className="min-w-0 rounded-lg border px-3 py-2" value={item.name}
+                              onChange={e => updateItems(items.map((v,j) => j === i ? { ...v, name: e.target.value } : v))} />
+                            <input aria-label={`기타비용 ${i + 1} 금액`} type="number" min="0" step="1" placeholder="금액(원)"
+                              className="min-w-0 rounded-lg border px-3 py-2 text-right" value={item.amount}
+                              onFocus={e => e.currentTarget.select()}
+                              onChange={e => updateItems(items.map((v,j) => j === i ? { ...v, amount: Number(e.target.value) } : v))} />
+                            <button type="button" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+                              onClick={() => updateItems(items.filter((_,j) => i !== j))}>삭제</button>
+                          </div>
+                        ))}
+                        <p className="mt-2 text-xs text-gray-600">항목별 총액을 입력하세요. 출발일 공통 보험료에 포함한 금액은 제외하세요.</p>
+                      </div>
+                      <div className="grid gap-3 sm:col-span-3 sm:grid-cols-2">
                         {/* 항공료 합계 */}
                         <div className="flex justify-between rounded-lg bg-gray-50 px-4 py-3">
                           <span className="text-sm text-gray-500">
@@ -1334,9 +1361,11 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
                       </div>
                     </div>
                   </div>
-                  <div className="mt-6 flex flex-wrap justify-end gap-3">
+                  {invalid && <p role="alert" className="mt-3 text-sm text-red-700">기타비용 항목명을 입력하고 인솔자 경비와 기타비용은 0원 이상의 정수로 입력하세요.</p>}
+                  <div className="mt-6 flex flex-wrap justify-end gap-3 [&_button:disabled]:opacity-50">
                     <button
                       type="button"
+                      disabled={invalid}
                       onClick={() =>
                         downloadSettlementExcel({
                           productName: departure?.products?.title || "",
@@ -1354,7 +1383,9 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
                           unitPrice: unitPrices[reservation.id] || 0,
                           airfare: airfares[reservation.id] || 0,
                           landCost: landCosts[reservation.id] || 0,
-                          otherCost: otherCosts[reservation.id] || 0,
+                          guideFee: amounts.guideSales,
+                          otherCost: amounts.extraTotal,
+                          costItems: items,
 
                           payments: payments[reservation.id] || [],
 
@@ -1368,6 +1399,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
 
                     <button
                       type="button"
+                      disabled={invalid}
                       onClick={() => saveSettlement(reservation)}
                       className="rounded-lg bg-blue-600 px-5 py-2.5 font-bold text-white hover:bg-blue-700"
                     >
@@ -1376,6 +1408,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
 
                     <button
                       type="button"
+                      disabled={invalid}
                       onClick={() => toggleCompleted(reservation)}
                       className={`rounded-lg px-5 py-2.5 font-bold text-white ${
                         completedMap[reservation.id]

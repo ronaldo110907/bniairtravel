@@ -52,3 +52,41 @@ for (const [guides, payments, extra] of [[0, [], 0], [1, [19500000], 0], [2, [10
     assert.equal(profit.f, (guides ? "D8" : "D7") + "-D" + row("총 원가"));
   });
 }
+test("guide total replaces airfare and itemized costs flow through saved Excel formulas", () => {
+  const input = {
+    peopleCount: 14, paidPeopleCount: 13, airfare: 521000,
+    unitPrice: 1330000, landCost: 561540, otherCost: 3356300,
+    guideFee: 918000,
+    costItems: [{name:"commission",amount:3000000},{name:"insurance",amount:156300},{name:"bus",amount:200000}],
+    payments: [{payment_date:"2026-12-23",payment_type:"pay",amount:14874450}],
+    productName:"test", departureDate:"2026-12-31",arrivalDate:"2027-01-04",reservationName:"test",isCompleted:true
+  };
+  const result = amounts.settlementAmounts(input);
+  assert.equal(result.totalPrice, 18208000);
+  assert.equal(result.totalCost, 17950320);
+  assert.equal(result.profit, 257680);
+  assert.equal(amounts.settlementAmounts({...input,guideFee:0}).guideSales,0);
+  assert.equal(amounts.settlementAmounts({...input,paidPeopleCount:12}).guideSales,918000);
+  assert.equal(amounts.settlementAmounts({...input,paidPeopleCount:14}).guideSales,0);
+  assert.equal(amounts.settlementAmounts({...input,costItems:[]}).extraTotal,0);
+  assert.equal(amounts.readCostItems(null, 3356300)[0].amount,3356300);
+  let sheet;
+  load("downloadSettlementExcel", {
+    "./settlementAmounts":amounts,
+    "xlsx-js-style":{...XLSX,writeFile(book){
+      const bytes=XLSX.write(book,{type:"buffer",bookType:"xlsx"});
+      sheet=XLSX.read(bytes).Sheets[book.SheetNames[0]];
+    }}
+  }).downloadSettlementExcel(input);
+  assert.equal(sheet.D8.v,918000);
+  assert.equal(sheet.D9.f,"D7+D8");
+  assert.equal(sheet.D9.v,18208000);
+  assert.equal(sheet.C14.v,3333550);
+  assert.equal(sheet.C17.f,"C7+C8");
+  assert.equal(sheet.B19.v,"commission");
+  assert.equal(sheet.D22.f,"SUM(D19:D21)");
+  assert.equal(sheet.D22.v,3356300);
+  assert.equal(sheet.D23.f,"D17+D18+D22");
+  assert.equal(sheet.D24.f,"D9-D23");
+  assert.equal(sheet.D24.v,257680);
+});

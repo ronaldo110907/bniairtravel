@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx-js-style";
 
-import { settlementAmounts } from "./settlementAmounts";
+import { settlementAmounts, type CostItem } from "./settlementAmounts";
 
 type Payment = {
   payment_date: string;
@@ -22,6 +22,8 @@ type SettlementExcelParams = {
   airfare: number;
   landCost: number;
   otherCost: number;
+  guideFee?: number | null;
+  costItems?: CostItem[];
 
   payments: Payment[];
 
@@ -39,11 +41,13 @@ export function downloadSettlementExcel({
   airfare,
   landCost,
   otherCost,
+  guideFee,
+  costItems,
   payments,
   isCompleted,
 }: SettlementExcelParams) {
-  const { guideCount, productSales, totalPrice, totalAirfare, totalLandCost, totalCost, profit } =
-    settlementAmounts({ peopleCount, paidPeopleCount, unitPrice, airfare, landCost, otherCost });
+  const { guideCount, guideSales, extraTotal, productSales, totalPrice, totalAirfare, totalLandCost, totalCost, profit } =
+    settlementAmounts({ peopleCount, paidPeopleCount, unitPrice, airfare, landCost, otherCost, guideFee, costItems });
 
   const totalPayment = payments.reduce(
     (sum, payment) => sum + Number(payment.amount || 0),
@@ -73,11 +77,13 @@ export function downloadSettlementExcel({
     ["구분", "단가", "인원", "금액"],
     ["상품가", unitPrice, paidPeopleCount, productSales],
   ];
+  const separateFee = guideCount > 0 && guideFee != null;
+  if (separateFee) rows.push(["인솔자 경비", "항공료 포함 합계", guideCount, guideSales]);
   if (guideCount > 0) {
-    rows.push(["총 매출", "인솔자 항공료 포함", "", totalPrice]);
+    rows.push(["총 매출", separateFee ? "" : "인솔자 항공료 포함", "", totalPrice]);
   }
   const paymentTitleRow = rows.length;
-  const salesCell = guideCount > 0 ? "D8" : "D7";
+  const salesCell = `D${paymentTitleRow}`;
   rows.push(
     ["입 금 내 역", "", "", ""],
 
@@ -106,7 +112,8 @@ export function downloadSettlementExcel({
     ["구분", "단가", "인원", "금액"],
     ["항공료", airfare, peopleCount, totalAirfare],
     ["랜드비", landCost, paidPeopleCount, totalLandCost],
-    ["기타비용", "", "", otherCost],
+    ...(costItems ?? []).map(item => ["기타비용", item.name, "", item.amount]),
+    ["기타비용 합계", "", "", extraTotal],
 
     ["총 원가", "", "", totalCost],
     ["예약 수익", "", "", profit],
@@ -137,7 +144,8 @@ export function downloadSettlementExcel({
 
   const landRow = airfareRow + 1;
 
-  const otherRow = landRow + 1;
+  const itemCount = costItems?.length ?? 0;
+  const otherRow = landRow + 1 + itemCount;
 
   const totalCostRow = otherRow + 1;
 
@@ -155,8 +163,8 @@ export function downloadSettlementExcel({
   };
   if (guideCount > 0) {
     const flight = airfareRow + 1;
-    ws.D8 = { t: "n", f: `D7+B${flight}*(C${flight}-C7)`, v: totalPrice };
-    ws["C" + flight] = { t: "n", f: "C7+" + guideCount, v: peopleCount };
+    ws[salesCell] = { t: "n", f: separateFee ? "D7+D8" : `D7+B${flight}*(C${flight}-C7)`, v: totalPrice };
+    ws["C" + flight] = { t: "n", f: separateFee ? "C7+C8" : "C7+" + guideCount, v: peopleCount };
     ws["C" + (landRow + 1)] = { t: "n", f: "C7", v: paidPeopleCount };
   }
 
@@ -215,6 +223,9 @@ export function downloadSettlementExcel({
   };
 
   // 총 원가 = 항공료 + 랜드비 + 기타비용
+  if (itemCount > 0) {
+    ws["D" + (otherRow + 1)] = { t: "n", f: `SUM(D${landRow + 2}:D${otherRow})`, v: extraTotal };
+  }
   const totalCostCell = XLSX.utils.encode_cell({
     r: totalCostRow,
     c: 3,
@@ -278,6 +289,9 @@ export function downloadSettlementExcel({
       e: { r: costTitleRow, c: 3 },
     },
 
+    ...Array.from({ length: itemCount }, (_, i) => ({
+      s: { r: landRow + 1 + i, c: 1 }, e: { r: landRow + 1 + i, c: 2 },
+    })),
     // 총 원가
     {
       s: { r: totalCostRow, c: 0 },
@@ -636,7 +650,7 @@ export function downloadSettlementExcel({
     c: 2,
   });
 
-  ["C7", airfarePeopleCell, landPeopleCell].forEach((address) => {
+  ["C7", ...(separateFee ? ["C8"] : []), airfarePeopleCell, landPeopleCell].forEach((address) => {
     if (ws[address]) {
       ws[address].z = '0"명"';
 
@@ -654,7 +668,7 @@ export function downloadSettlementExcel({
   // 총계 강조
   // ==============================
 
-  [...(guideCount > 0 ? [7] : []), totalPaymentRow, unpaidRow, totalCostRow, profitRow].forEach((row) => {
+  [...(guideCount > 0 ? [paymentTitleRow - 1] : []), totalPaymentRow, unpaidRow, totalCostRow, profitRow].forEach((row) => {
     for (let col = 0; col <= 3; col++) {
       const address = XLSX.utils.encode_cell({
         r: row,
