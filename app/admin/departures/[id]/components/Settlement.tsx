@@ -1,16 +1,48 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ChargeRow from "@/components/ChargeRow";
+import { calculateExtra, settlementInvoiceCharges, type InvoiceExtraCharge } from "@/lib/invoices";
 import { supabase } from "@/lib/supabase";
 import { downloadSettlementExcel } from "./downloadSettlementExcel";
 
 import { settlementAmounts, readCostItems, type CostItem } from "./settlementAmounts";
+
+type Sale = CostItem & { charge?: InvoiceExtraCharge };
+
+function saleFromCharge(charge: InvoiceExtraCharge): Sale {
+  return { name: charge.label.trim(), amount: calculateExtra(charge).amount, charge };
+}
 
 type Props = {
   onSaved?: () => void;
   reservations: any[];
   departure: any;
 };
+
+function ItemRows({ label, items, updateItems }: {
+  label: "기타비용";
+  items: CostItem[];
+  updateItems: (items: CostItem[]) => void;
+}) {
+  return (
+    <>
+      {items.map((item, i) => (
+        <div key={i} className="mt-2 grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+          <input aria-label={`${label} ${i + 1} 항목명`} placeholder="커미션, 보험료, 공항수송 등"
+            className="min-w-0 rounded-lg border px-3 py-2" value={item.name}
+            onChange={e => updateItems(items.map((v,j) => j === i ? { ...v, name: e.target.value } : v))} />
+          <input aria-label={`${label} ${i + 1} 금액`} type="number" min="0" step="1" placeholder="합계(원)"
+            className="min-w-0 rounded-lg border px-3 py-2 text-right" value={item.amount || ""}
+            onFocus={e => e.currentTarget.select()}
+            onChange={e => updateItems(items.map((v,j) => j === i ? { ...v, amount: Number(e.target.value) } : v))} />
+          <button type="button" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+            onClick={() => updateItems(items.filter((_,j) => i !== j))}>삭제</button>
+        </div>
+      ))}
+    </>
+  );
+}
 
 function getArrivalDate(departureDate: string, course: string) {
   if (!departureDate) return "";
@@ -54,6 +86,42 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
   );
   const [airfares, setAirfares] = useState<Record<string, number>>({});
   const [landCosts, setLandCosts] = useState<Record<string, number>>({});
+  const [sales, setSales] = useState<Record<string, Sale[]>>({});
+  const [loadStatus, setLoadStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [reload, setReload] = useState<{ id: string } | null>(null);
+  const [notice, setNotice] = useState<Record<string, string>>({});
+  const needsInvoice = openId !== null && sales[openId] === undefined;
+  const importing = loadStatus === "ready" && (needsInvoice || reload !== null);
+
+  useEffect(() => {
+    if (!openId || !importing || (reload && reload.id !== openId)) return;
+    const id = openId;
+    const controller = new AbortController();
+    async function importInvoice() {
+      try {
+        const response = await fetch(`/api/admin/invoices?reservationId=${encodeURIComponent(id)}`, {
+          cache: "no-store", signal: controller.signal,
+        });
+        if (!response.ok) throw new Error();
+        const { invoices } = await response.json();
+        const charges = settlementInvoiceCharges(invoices, id);
+        if (controller.signal.aborted) return;
+        const next = charges?.map(saleFromCharge);
+        setSales(prev => ({ ...prev, [id]: next ?? prev[id] ?? [] }));
+        setNotice(prev => ({ ...prev, [id]: next?.length
+          ? "최근 인보이스의 추가비용을 불러왔습니다. 확인 후 정산 저장을 눌러주세요."
+          : next ? "최근 인보이스에 추가비용이 없습니다." : "저장된 인보이스 추가비용 정보가 없습니다." }));
+      } catch {
+        if (controller.signal.aborted) return;
+        setNotice(prev => ({ ...prev, [id]: "인보이스 조회 실패. 다시 불러오거나 직접 입력하세요." }));
+        setSales(prev => ({ ...prev, [id]: prev[id] ?? [] }));
+      } finally {
+        if (!controller.signal.aborted) setReload(null);
+      }
+    }
+    void importInvoice();
+    return () => controller.abort();
+  }, [openId, importing, reload]);
   const [costs, setCosts] = useState<Record<string, CostItem[]>>({});
   const [guideFees, setGuideFees] = useState<Record<string, number | null>>({});
   const [paymentOpenId, setPaymentOpenId] = useState<string | null>(null);
@@ -143,6 +211,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
   async function loadSettlements() {
     if (reservations.length === 0) return;
 
+    setLoadStatus("loading");
     const reservationIds = reservations.map((reservation) => reservation.id);
 
     const { data, error } = await supabase
@@ -151,6 +220,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
       .in("reservation_id", reservationIds);
 
     if (error) {
+      setLoadStatus("error");
       console.error("SETTLEMENT LOAD ERROR:", error);
       return;
     }
@@ -158,6 +228,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
     const priceMap: Record<string, number> = {};
     const airfareMap: Record<string, number> = {};
     const landCostMap: Record<string, number> = {};
+    const salesMap: Record<string, Sale[]> = {};
     const costMap: Record<string, CostItem[]> = {};
     const feeMap: Record<string, number | null> = {};
     const idMap: Record<string, number> = {};
@@ -167,6 +238,10 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
       priceMap[item.reservation_id] = item.unit_price || 0;
       airfareMap[item.reservation_id] = item.airfare || 0;
       landCostMap[item.reservation_id] = item.land_cost || 0;
+      // An explicitly saved empty list must stay empty, including after deletion.
+      if (item.extra_sales_items != null || item.is_completed) {
+        salesMap[item.reservation_id] = item.extra_sales_items ?? [];
+      }
       costMap[item.reservation_id] = readCostItems(item.other_cost_items, item.other_cost);
       feeMap[item.reservation_id] = item.guide_fee ?? null;
       completedStatusMap[item.reservation_id] = item.is_completed || false;
@@ -176,6 +251,8 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
     setUnitPrices(priceMap);
     setAirfares(airfareMap);
     setLandCosts(landCostMap);
+    setSales(prev => ({ ...salesMap, ...prev }));
+    setLoadStatus("ready");
     setCosts(costMap);
     setGuideFees(feeMap);
     setCompletedMap(completedStatusMap);
@@ -371,6 +448,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
       landCost: landCosts[reservation.id] || 0,
       guideFee: guideFees[reservation.id] === undefined ? 0 : guideFees[reservation.id],
       otherCost: 0,
+      salesItems: sales[reservation.id] ?? [],
       costItems: costs[reservation.id] ?? [],
     });
   }
@@ -386,6 +464,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
       land_cost: landCosts[id] || 0,
       guide_fee: amounts.guideCount > 0 && guideFees[id] !== null ? amounts.guideSales : null,
       other_cost: amounts.extraTotal,
+      extra_sales_items: sales[id] ?? [],
       other_cost_items: costs[id] ?? [],
       updated_at: new Date().toISOString(),
     };
@@ -616,7 +695,11 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
             const items = costs[reservation.id] ?? [];
             const updateItems = (next: CostItem[]) =>
               setCosts(prev => ({ ...prev, [reservation.id]: next }));
-            const invalid = items.some(item => !item.name.trim() || !Number.isSafeInteger(item.amount) || item.amount < 0)
+            const salesItems = sales[reservation.id] ?? [];
+            const updateSales = (next: Sale[]) =>
+              setSales(prev => ({ ...prev, [reservation.id]: next }));
+            const invalid = !Number.isSafeInteger(amounts.totalPrice) || salesItems.some(item => item.amount <= 0 || (item.charge && !calculateExtra(item.charge).valid))
+              || [...items, ...salesItems].some(item => !item.name.trim() || !Number.isSafeInteger(item.amount) || item.amount < 0)
               || !Number.isSafeInteger(amounts.guideSales) || amounts.guideSales < 0;
             return (
             <div
@@ -626,7 +709,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
               <div
                 className="flex cursor-pointer items-center justify-between"
                 onClick={() =>
-                  setOpenId(openId === reservation.id ? null : reservation.id)
+                  { setReload(null); setOpenId(openId === reservation.id ? null : reservation.id); }
                 }
               >
                 <div>
@@ -718,9 +801,47 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
                             <p className="font-semibold text-amber-700">기존 정산은 인솔자 항공료가 자동 적용됩니다. 직접 입력하면 해당 금액으로 대체됩니다.</p>
                           )}
                           상품가 {amounts.productSales.toLocaleString()}원 + 인솔자 경비 {amounts.guideSales.toLocaleString()}원
+                          {salesItems.length > 0 && ` + 추가매출 ${amounts.extraSales.toLocaleString()}원`}
                         </div>
                       </div>
                     )}
+                    <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/40 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="text-sm">추가매출 합계 {amounts.extraSales.toLocaleString()}원</strong>
+                        <div className="flex flex-wrap gap-2">
+                          <button type="button" disabled={importing || loadStatus !== "ready"}
+                            className="rounded-lg border bg-white px-3 py-2 text-sm text-blue-700"
+                            onClick={() => {
+                              if (confirm("정산서의 추가매출 목록을 최근 인보이스 내용으로 교체할까요? 직접 입력한 항목도 교체됩니다.")) {
+                                setReload({ id: reservation.id });
+                              }
+                            }}>인보이스 다시 불러오기</button>
+                          <button type="button" disabled={importing || loadStatus !== "ready"}
+                            className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white"
+                            onClick={() => updateSales([...salesItems, saleFromCharge({
+                              label: "", currency: "KRW", price: "", rate: "", override: "",
+                              quantity: String(getPeopleCounts(reservation).paidPeople || 1),
+                            })])}>+ 추가매출</button>
+                        </div>
+                      </div>
+                      <div role="status" className="mt-1 text-sm text-blue-800">
+                        {loadStatus === "error" ? <button type="button" onClick={loadSettlements}>정산 조회 실패 · 다시 시도</button>
+                          : loadStatus === "loading" ? "정산 조회 중…" : importing ? "인보이스 조회 중…" : notice[reservation.id]}
+                      </div>
+                      <fieldset disabled={importing || loadStatus !== "ready"} className="min-w-0 space-y-2">
+                        {salesItems.map((item, index) => {
+                          const row: InvoiceExtraCharge = item.charge ?? {
+                            label: item.name, currency: "KRW", price: String(item.amount), quantity: "1", rate: "", override: "",
+                          };
+                          return <ChargeRow key={index} label="추가매출" row={row} index={index}
+                            update={patch => updateSales(salesItems.map((v, i) => i !== index ? v : saleFromCharge({
+                              ...row, ...patch, override: patch.override ?? (patch.label !== undefined ? row.override : ""),
+                            })))}
+                            remove={() => updateSales(salesItems.filter((_, i) => i !== index))} />;
+                        })}
+                      </fieldset>
+                      <p className="mt-2 text-xs text-gray-600">합계를 비우면 단가와 인원으로 자동 계산합니다. 현지 지급액은 원가의 기타비용에 입력하세요.</p>
+                    </div>
                   </div>
 
                   {/* 정산자료 */}
@@ -1299,19 +1420,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
                           <button type="button" className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-bold text-white"
                             onClick={() => updateItems([...items, { name: "", amount: 0 }])}>+ 기타비용 추가</button>
                         </div>
-                        {items.map((item, i) => (
-                          <div key={i} className="mt-2 grid grid-cols-[1fr_1fr_auto] items-center gap-2">
-                            <input aria-label={`기타비용 ${i + 1} 항목명`} placeholder="커미션, 보험료, 공항수송 등"
-                              className="min-w-0 rounded-lg border px-3 py-2" value={item.name}
-                              onChange={e => updateItems(items.map((v,j) => j === i ? { ...v, name: e.target.value } : v))} />
-                            <input aria-label={`기타비용 ${i + 1} 금액`} type="number" min="0" step="1" placeholder="금액(원)"
-                              className="min-w-0 rounded-lg border px-3 py-2 text-right" value={item.amount}
-                              onFocus={e => e.currentTarget.select()}
-                              onChange={e => updateItems(items.map((v,j) => j === i ? { ...v, amount: Number(e.target.value) } : v))} />
-                            <button type="button" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
-                              onClick={() => updateItems(items.filter((_,j) => i !== j))}>삭제</button>
-                          </div>
-                        ))}
+                        <ItemRows label="기타비용" items={items} updateItems={updateItems} />
                         <p className="mt-2 text-xs text-gray-600">항목별 총액을 입력하세요. 출발일 공통 보험료에 포함한 금액은 제외하세요.</p>
                       </div>
                       <div className="grid gap-3 sm:col-span-3 sm:grid-cols-2">
@@ -1361,11 +1470,11 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
                       </div>
                     </div>
                   </div>
-                  {invalid && <p role="alert" className="mt-3 text-sm text-red-700">기타비용 항목명을 입력하고 인솔자 경비와 기타비용은 0원 이상의 정수로 입력하세요.</p>}
+                  {invalid && <p role="alert" className="mt-3 text-sm text-red-700">항목명과 금액을 확인하세요. 추가매출은 1원 이상, 인솔자 경비와 기타비용은 0원 이상으로 원 단위로 입력하세요.</p>}
                   <div className="mt-6 flex flex-wrap justify-end gap-3 [&_button:disabled]:opacity-50">
                     <button
                       type="button"
-                      disabled={invalid}
+                      disabled={invalid || importing || loadStatus !== "ready"}
                       onClick={() =>
                         downloadSettlementExcel({
                           productName: departure?.products?.title || "",
@@ -1385,6 +1494,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
                           landCost: landCosts[reservation.id] || 0,
                           guideFee: amounts.guideSales,
                           otherCost: amounts.extraTotal,
+                          salesItems,
                           costItems: items,
 
                           payments: payments[reservation.id] || [],
@@ -1399,7 +1509,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
 
                     <button
                       type="button"
-                      disabled={invalid}
+                      disabled={invalid || importing || loadStatus !== "ready"}
                       onClick={() => saveSettlement(reservation)}
                       className="rounded-lg bg-blue-600 px-5 py-2.5 font-bold text-white hover:bg-blue-700"
                     >
@@ -1408,7 +1518,7 @@ export default function Settlement({ reservations, departure, onSaved }: Props) 
 
                     <button
                       type="button"
-                      disabled={invalid}
+                      disabled={invalid || importing || loadStatus !== "ready"}
                       onClick={() => toggleCompleted(reservation)}
                       className={`rounded-lg px-5 py-2.5 font-bold text-white ${
                         completedMap[reservation.id]

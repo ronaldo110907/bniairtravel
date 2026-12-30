@@ -31,6 +31,11 @@ function harness(people, departureVariant) {
     if (id === 'react-to-print') return { useReactToPrint: () => () => {} };
     if (id.startsWith('@/components/')) return { __esModule: true, default: () => null };
     if (id === '@/lib/invoiceHwpx') return invoiceModule.exports;
+    if (id === '@/lib/invoices') {
+      const lib = {};
+      new Function('exports', ts.transpile(fs.readFileSync('lib/invoices.ts','utf8'), {module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}))(lib);
+      return lib;
+    }
     if (id.startsWith('@/lib/')) return {};
     throw new Error(`Unexpected import: ${id}`);
   }, module, module.exports);

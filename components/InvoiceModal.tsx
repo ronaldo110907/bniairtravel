@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import InvoiceHistoryEditor from "@/components/admin/InvoiceHistoryEditor";
-import { invoiceHistoryTotal, isInvoiceAmount, latestExtraCharges, type InvoiceExtraCharge, type InvoiceHistoryItem } from "@/lib/invoices";
+import ChargeRow from "@/components/ChargeRow";
+import { calculateExtra, formatMoney, parseMoney, invoiceHistoryTotal, isInvoiceAmount, latestExtraCharges, type InvoiceExtraCharge, type InvoiceHistoryItem } from "@/lib/invoices";
 import CancellationSection from "@/components/sections/CancellationSection";
 import { assertAdminSession } from "@/lib/auth/client";
 import { supabase } from "@/lib/supabase";
@@ -59,38 +60,7 @@ const accounts = [
   },
 ];
 
-function formatMoney(value: string) {
-  const numbers = value.replace(/[^\d]/g, "");
-
-  if (!numbers) return "";
-
-  return Number(numbers).toLocaleString();
-}
-
-function parseMoney(value: string) {
-  return Number(value.replaceAll(",", "")) || 0;
-}
-
 type ExtraCharge = InvoiceExtraCharge & { id: number };
-
-function calculateExtra(row: ExtraCharge) {
-  const usd = row.currency === "USD";
-  const rate = usd ? parseMoney(row.rate) : 1;
-  const price = parseMoney(row.price);
-  const quantity = Number(row.quantity);
-  const scaled = Math.round(price * 100) * Math.round(rate * 100) * quantity;
-  const automatic = Number.isSafeInteger(scaled) ? Math.round(scaled / 10000) : 0;
-  const amount = row.override ? parseMoney(row.override) : automatic;
-  const decimal = /^\d+(?:\.\d{1,2})?$/;
-  const valid = row.label.trim() && price > 0 && rate > 0 &&
-    (!usd || (decimal.test(row.price) && decimal.test(row.rate))) &&
-    Number.isSafeInteger(quantity) && quantity > 0 &&
-    Number.isSafeInteger(scaled) && isInvoiceAmount(amount) && amount > 0;
-  const unit = usd ? `$${row.price} × ${rate.toLocaleString("ko-KR")}원` : `${price.toLocaleString("ko-KR")}원`;
-  const adjusted = amount !== automatic;
-  return { label: row.label.trim(), amount, valid, adjusted, automatic,
-    detail: `${unit} × ${row.quantity}명${adjusted ? " (금액 조정)" : ""}` };
-}
 
 export default function InvoiceModal({
   open,
@@ -634,53 +604,11 @@ export default function InvoiceModal({
                           <span className="text-xs text-slate-600">저장한 추가비용은 이 예약의 다음 청구에 그대로 불러옵니다. 취소한 항목은 삭제해 주세요.</span>
                           {extras.length > 0 && <span className="text-xs text-slate-600">달러는 환율 직접 입력 · 합계를 비우면 자동 계산</span>}
                         </div>
-                        {extras.map((row, index) => {
-                          const item = charges[index];
-                          const usd = row.currency === "USD";
-                          const field = "mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-right text-sm text-slate-900";
-                          return (
-                            <div key={row.id} className="grid grid-cols-2 items-end gap-2 rounded-lg border bg-white p-2 text-xs text-slate-600 md:grid-cols-[minmax(0,1fr)_72px_94px_84px_60px_115px_42px]">
-                              <label className="col-span-2 min-w-0 md:col-span-1">항목명
-                                <input className={field.replace("text-right", "text-left")} aria-label={`항목명 ${index + 1}`} value={row.label} placeholder="예) 마사지 2회"
-                                  onChange={e => updateExtra(row.id, { label: e.target.value })} />
-                              </label>
-                              <label className="min-w-0">통화
-                                <select className={field} aria-label={`통화 ${index + 1}`} value={row.currency}
-                                  onChange={e => updateExtra(row.id, { currency: e.target.value === "USD" ? "USD" : "KRW", price: "", rate: "" })}>
-                                  <option value="KRW">원</option><option value="USD">달러</option>
-                                </select>
-                              </label>
-                              <label className="min-w-0">단가 ({usd ? "$" : "원"})
-                                <input className={field} aria-label={`단가 ${index + 1}`} inputMode="decimal" value={row.price}
-                                  onChange={e => {
-                                    const value = e.target.value.replaceAll(",", "");
-                                    if ((usd ? /^\d*(?:\.\d{0,2})?$/ : /^\d*$/).test(value)) {
-                                      updateExtra(row.id, { price: usd ? value : formatMoney(value) });
-                                    }
-                                  }} />
-                              </label>
-                              <label className="min-w-0">환율 (원)
-                                <input className={field + " disabled:bg-gray-100"} aria-label={`환율 ${index + 1}`} inputMode="decimal" value={row.rate} disabled={!usd} placeholder={usd ? "직접 입력" : "—"}
-                                  onChange={e => updateExtra(row.id, { rate: e.target.value.replaceAll(",", "") })} />
-                              </label>
-                              <label className="min-w-0">인원
-                                <input className={field} aria-label={`인원 ${index + 1}`} inputMode="numeric" value={row.quantity}
-                                  onChange={e => {
-                                    if (/^\d*$/.test(e.target.value)) updateExtra(row.id, { quantity: e.target.value });
-                                  }} />
-                              </label>
-                              <label className="min-w-0 font-bold text-blue-700">합계 (원){item.adjusted && " · 조정"}
-                                <input className={field} aria-label={`합계 ${index + 1}`} inputMode="numeric" value={row.override || (item.automatic ? item.automatic.toLocaleString("ko-KR") : "")}
-                                  onFocus={e => e.currentTarget.select()}
-                                  onChange={e => {
-                                    if (/^[\d,]*$/.test(e.target.value)) updateExtra(row.id, { override: formatMoney(e.target.value) });
-                                  }} />
-                              </label>
-                              <button type="button" className="py-2 text-red-600" aria-label={`추가비용 ${index + 1} 삭제`}
-                                onClick={() => setExtras(rows => rows.filter(r => r.id !== row.id))}>삭제</button>
-                            </div>
-                          );
-                        })}
+                        {extras.map((row, index) => (
+                          <ChargeRow key={row.id} row={row} index={index}
+                            update={patch => updateExtra(row.id, patch)}
+                            remove={() => setExtras(rows => rows.filter(r => r.id !== row.id))} />
+                        ))}
                       </fieldset>
                     </td>
                   </tr>

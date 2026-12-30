@@ -93,6 +93,7 @@ export default function DepartureSettlementSummary({
       peopleCount, paidPeopleCount: paidPeople, unitPrice, airfare, landCost, otherCost,
       guideFee: settlement?.guide_fee,
       costItems: settlement?.other_cost_items,
+      salesItems: settlement?.extra_sales_items,
     });
 
     return {

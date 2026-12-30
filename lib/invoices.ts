@@ -43,3 +43,42 @@ export function invoiceHistoryTotal(rows: InvoiceHistoryItem[]) {
 export const invoiceTypeLabels: Record<string, string> = {
   deposit: "계약금", interim: "중도금", balance: "잔금",
 };
+
+export function formatMoney(value: string) {
+  const numbers = value.replace(/[^\d]/g, "");
+
+  if (!numbers) return "";
+
+  return Number(numbers).toLocaleString();
+}
+
+export function parseMoney(value: string) {
+  return Number(value.replaceAll(",", "")) || 0;
+}
+
+export function calculateExtra(row: InvoiceExtraCharge) {
+  const usd = row.currency === "USD";
+  const rate = usd ? parseMoney(row.rate) : 1;
+  const price = parseMoney(row.price);
+  const quantity = Number(row.quantity);
+  const scaled = Math.round(price * 100) * Math.round(rate * 100) * quantity;
+  const automatic = Number.isSafeInteger(scaled) ? Math.round(scaled / 10000) : 0;
+  const amount = row.override ? parseMoney(row.override) : automatic;
+  const decimal = /^\d+(?:\.\d{1,2})?$/;
+  const valid = row.label.trim() && price > 0 && rate > 0 &&
+    (!usd || (decimal.test(row.price) && decimal.test(row.rate))) &&
+    Number.isSafeInteger(quantity) && quantity > 0 &&
+    Number.isSafeInteger(scaled) && isInvoiceAmount(amount) && amount > 0;
+  const unit = usd ? `$${row.price} × ${rate.toLocaleString("ko-KR")}원` : `${price.toLocaleString("ko-KR")}원`;
+  const adjusted = amount !== automatic;
+  return { label: row.label.trim(), amount, valid, adjusted, automatic,
+    detail: `${unit} × ${row.quantity}명${adjusted ? " (금액 조정)" : ""}` };
+}
+
+export function settlementInvoiceCharges(rows: InvoiceHistoryItem[], id: string) {
+  const active = rows.filter(r => r.reservation_id === id && Number(r.amount) > 0);
+  if (!active.some(r => r.extra_charges != null)) return null;
+  const charges = latestExtraCharges(active);
+  if (charges.some(row => !calculateExtra(row).valid)) throw new Error("추가비용 확인 필요");
+  return charges;
+}
