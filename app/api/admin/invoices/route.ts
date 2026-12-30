@@ -3,7 +3,7 @@ import { getAdminUser, unauthorized } from "@/lib/auth/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isInvoiceAmount } from "@/lib/invoices";
 
-const columns = "id,reservation_id,invoice_type,amount,created_at";
+const columns = "id,reservation_id,invoice_type,amount,created_at,extra_charges";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });

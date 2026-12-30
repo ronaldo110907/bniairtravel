@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import InvoiceHistoryEditor from "@/components/admin/InvoiceHistoryEditor";
-import { invoiceHistoryTotal, isInvoiceAmount, type InvoiceHistoryItem } from "@/lib/invoices";
+import { invoiceHistoryTotal, isInvoiceAmount, latestExtraCharges, type InvoiceExtraCharge, type InvoiceHistoryItem } from "@/lib/invoices";
 import CancellationSection from "@/components/sections/CancellationSection";
 import { assertAdminSession } from "@/lib/auth/client";
 import { supabase } from "@/lib/supabase";
@@ -71,15 +71,7 @@ function parseMoney(value: string) {
   return Number(value.replaceAll(",", "")) || 0;
 }
 
-type ExtraCharge = {
-  id: number;
-  label: string;
-  currency: "KRW" | "USD";
-  price: string;
-  rate: string;
-  quantity: string;
-  override: string;
-};
+type ExtraCharge = InvoiceExtraCharge & { id: number };
 
 function calculateExtra(row: ExtraCharge) {
   const usd = row.currency === "USD";
@@ -127,6 +119,7 @@ export default function InvoiceModal({
   const [commission, setCommission] = useState("");
   const [extras, setExtras] = useState<ExtraCharge[]>([]);
   const nextExtraId = useRef(0);
+  const restoreExtras = useRef(true);
   function updateExtra(id: number, change: Partial<ExtraCharge>) {
     setExtras(rows => rows.map(row => row.id === id ? {
       ...row,
@@ -177,6 +170,12 @@ export default function InvoiceModal({
       const rows: InvoiceHistoryItem[] = result.invoices;
       const total = invoiceHistoryTotal(rows);
       if (requestId === historyRequest.current) {
+        // Refreshes before printing and after a correction must preserve edits.
+        if (restoreExtras.current) {
+          const saved = latestExtraCharges(rows);
+          setExtras(saved.map(row => ({ ...row, id: nextExtraId.current++ })));
+          restoreExtras.current = false;
+        }
         setInvoices(rows);
         setPreviousInvoiceAmount(total);
       }
@@ -188,9 +187,9 @@ export default function InvoiceModal({
   }, [reservation?.id]);
 
   useEffect(() => {
-    setTotalPrice(totalAmount.toLocaleString());
     setCurrentInvoiceAmount("");
     setCommission("");
+    restoreExtras.current = true;
     setExtras([]);
     setPreviousInvoiceAmount(0);
     setInvoices([]);
@@ -202,7 +201,11 @@ export default function InvoiceModal({
     if (open && reservation?.id) void loadInvoices().catch(() => {});
     const requests = historyRequest;
     return () => { requests.current++; };
-  }, [open, totalAmount, reservation?.id, loadInvoices]);
+  }, [open, reservation?.id, loadInvoices]);
+
+  useEffect(() => {
+    setTotalPrice(totalAmount.toLocaleString());
+  }, [open, totalAmount, reservation?.id]);
 
   useEffect(() => {
     const price = reservation?.departure_price;
@@ -337,6 +340,8 @@ export default function InvoiceModal({
       }
       const { error } = await supabase.from("reservation_invoices").insert({
         reservation_id: reservation.id, invoice_type: invoiceType, amount,
+        extra_charges: extras.map(({ label, currency, price, rate, quantity, override }) =>
+          ({ label: label.trim(), currency, price, rate, quantity, override })),
       });
       if (error) throw new Error("인보이스 청구 이력을 저장하지 못했습니다.");
       saved = true;
@@ -614,7 +619,7 @@ export default function InvoiceModal({
 
                   <tr className="no-print border-b bg-slate-50">
                     <td colSpan={2} className="px-4 py-3">
-                      <fieldset disabled={isPrinting} className="min-w-0 space-y-2">
+                      <fieldset disabled={isPrinting || invoiceLoading || !!historyError} className="min-w-0 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <button type="button" className="rounded-lg border border-blue-200 bg-white px-3 py-2 font-bold text-blue-700 hover:bg-blue-50"
                             onClick={() => {
@@ -626,6 +631,7 @@ export default function InvoiceModal({
                             }}>
                             + 추가비용
                           </button>
+                          <span className="text-xs text-slate-600">저장한 추가비용은 이 예약의 다음 청구에 그대로 불러옵니다. 취소한 항목은 삭제해 주세요.</span>
                           {extras.length > 0 && <span className="text-xs text-slate-600">달러는 환율 직접 입력 · 합계를 비우면 자동 계산</span>}
                         </div>
                         {extras.map((row, index) => {

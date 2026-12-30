@@ -33,7 +33,7 @@ const generator = add(path.join(root, 'lib/invoiceHwpx.ts'));
 const react = add(require.resolve('react')), client = add(require.resolve('react-dom/client'));
 let script = 'const graph=' + JSON.stringify(graph) + ';const cache={};function load(id){if(cache[id])return cache[id];const m={exports:{}};cache[id]=m.exports;new Function("require","module","exports","process",graph[id].code)(n=>load(graph[id].deps[n]),m,m.exports,{env:{NODE_ENV:"production"}});return cache[id]=m.exports;}';
 script += `window.inserts=0;window.prints=[];window.fixtureRows=[{id:'old',reservation_id:'demo',invoice_type:'deposit',amount:location.search==='?extras'?4400000:100000,created_at:'2026-10-01T00:00:00Z'}];
-const realFetch=window.fetch;window.fetch=async(url,options={})=>{if(String(url).includes('/templates/'))return window.failTemplate?new Response('',{status:500}):realFetch(url,options);return Response.json({invoices:window.fixtureRows})};
+const realFetch=window.fetch;window.fetch=async(url,options={})=>{if(String(url).includes('/templates/'))return window.failTemplate?new Response('',{status:500}):realFetch(url,options);return Response.json({invoices:[...window.fixtureRows].reverse()})};
 window.hwpx=load(${JSON.stringify(generator)});const React=load(${JSON.stringify(react)}),DOM=load(${JSON.stringify(client)}),Modal=load(${JSON.stringify(modal)}).default;
 function App(){const[open,setOpen]=React.useState(true);return React.createElement('main',null,React.createElement('button',{onClick:()=>setOpen(true)},'다시 열기'),React.createElement(Modal,{open,onClose:()=>setOpen(false),reservation:{id:'demo',name:'가상단체',product:'테스트 상품',departure_date:'2027-01-17',departure_id:'demo',departure_price:999000,people:[{id:'1',name:'샘플 가'},{id:'2',name:'샘플 나'},{id:'3',name:'샘플 인솔자',is_guide:true}]}}))}DOM.createRoot(document.getElementById('root')).render(React.createElement(App));`;
 const server = http.createServer((req, res) => {
@@ -129,6 +129,38 @@ const server = http.createServer((req, res) => {
     assert.equal(await page.evaluate(() => window.inserts), 1);
     assert.equal(await inspect(await download(page.getByRole('button', { name: 'HWPX 다시 받기' }))), extraXml);
     console.log('PASS KRW/USD options, manual rate, adjusted totals and reissue');
+
+    async function reopen() {
+      await page.getByRole('button', {name:'닫기', exact:true}).first().click();
+      await page.getByRole('button', {name:'다시 열기'}).click();
+      await page.waitForFunction(() => document.querySelector('button.bg-emerald-600')?.disabled === false);
+    }
+    await reopen();
+    assert.equal(await input('항목명 1').inputValue(), '관광 옵션');
+    assert.equal(await input('환율 1').inputValue(), '1333');
+    assert.equal(await input('인원 1').inputValue(), '8');
+    assert.equal(await input('합계 1').inputValue(), '650,500');
+    assert.equal(await input('단가 3').inputValue(), '20,000');
+    await page.getByRole('button', {name:'추가비용 2 삭제'}).click();
+    await add();
+    await input('항목명 3').fill('공항 수송');
+    await input('단가 3').fill('10000');
+    await input('여행경비').fill('16000000');
+    await charge().fill('100000');
+    await page.getByRole('button', {name:'인쇄&저장',exact:true}).click();
+    await page.waitForFunction(() => window.prints.length === 1);
+    await reopen();
+    assert.equal(await input('항목명 2').inputValue(), '왕복 추가금');
+    assert.equal(await input('항목명 3').inputValue(), '공항 수송');
+    assert.equal(await input('항목명 4').count(), 0);
+    for (let n=3;n>0;n--) await page.getByRole('button', {name:'추가비용 '+n+' 삭제'}).click();
+    await input('여행경비').fill('16000000');
+    await charge().fill('100000');
+    await download(submit());
+    await reopen();
+    assert.equal(await input('항목명 1').count(), 0);
+    assert.deepEqual(await page.evaluate(()=>window.fixtureRows.at(-1).extra_charges), []);
+    console.log('PASS reopening restores latest extras, edits and deletion of all items');
 
     await ready(); await charge().fill('300000');
     await page.getByRole('button', { name: '인쇄&저장', exact: true }).click();
